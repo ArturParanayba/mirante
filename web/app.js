@@ -737,6 +737,15 @@ if (!DEMO) {                                                  // start empty: th
   EVENTS = []; APPROVALS = []; SESSIONS = []; LIMITS = []; PCS = []; ACC = []; BUILTIN = []; CUSTOM = []; TCARDS = []; FILTERS = []; LBL = {};
   MEET = { on: false, leaveAt: 0 }; $('sample').hidden = true;
 }
+/* ---------- keep the screen on while the panel is visible (Screen Wake Lock; iOS 16.4+) ---------- */
+let wake = null;
+async function keepAwake() {
+  if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || (wake && !wake.released)) return;
+  try { wake = await navigator.wakeLock.request('screen'); } catch (e) { wake = null; }
+}
+document.addEventListener('visibilitychange', keepAwake);
+document.addEventListener('pointerdown', keepAwake, { passive: true });   // some browsers only grant it after a tap
+keepAwake();
 render(); clock(); renderDeck(); deckMeet(); renderTrello();
 { const k = PAGE_IDS.indexOf(location.hash.slice(1)); if (k > 0) goPage(k, false); } syncDots();
 setInterval(clock, 1000);
