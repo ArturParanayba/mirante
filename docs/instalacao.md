@@ -28,7 +28,9 @@ quando ele pedir (no Google Agenda: Configurações → a agenda → Integrar ag
 O endereço é lido da entrada padrão para não ficar no histórico do terminal. `mirante server calendar ls` lista as
 agendas sem mostrar os endereços; `mirante server calendar rm NOME` remove. Reinicie o servidor depois.
 
-Trello: chave, token e quadro em `~/.config/mirante/server.json` (veja `config/server.example.json`). O servidor escuta só em `127.0.0.1` ou num IP do Tailscale; ele recusa `0.0.0.0`.
+Trello: crie uma chave em trello.com/power-ups/admin (um Power-Up novo → API key), gere o token pelo link "Token"
+ao lado da chave e rode `mirante server trello key` para colar os dois. O quadro e as colunas ficam em `trello`, no
+`server.json` (veja `config/server.example.json`). O servidor escuta só em `127.0.0.1` ou num IP do Tailscale; ele recusa `0.0.0.0`.
 
 Publique na sua rede Tailscale, com HTTPS (precisa de "HTTPS Certificates" ligado no painel do Tailscale):
 

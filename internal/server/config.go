@@ -269,3 +269,34 @@ func ListCalendars() error {
 	}
 	return nil
 }
+
+// SetTrelloKey asks for the Trello API key and token on standard input, so they never go on the command line.
+func SetTrelloKey() error {
+	c, err := LoadConfig()
+	if err != nil {
+		return err
+	}
+	in := bufio.NewReader(os.Stdin)
+	ask := func(q string) string {
+		fmt.Fprint(os.Stderr, q)
+		s, _ := in.ReadString('\n')
+		return strings.TrimSpace(s)
+	}
+	key := ask("Cole a chave da API (API key) e tecle Enter: ")
+	if !regexp.MustCompile(`^[0-9a-f]{32}$`).MatchString(key) {
+		return errors.New("a chave tem 32 letras e números (0-9, a-f); confira se copiou a API key, e não o secret")
+	}
+	tok := ask("Cole o token e tecle Enter: ")
+	if !regexp.MustCompile(`^[A-Za-z0-9]{60,100}$`).MatchString(tok) {
+		return errors.New("token inválido: copie o texto inteiro que o Trello mostrou depois de Permitir")
+	}
+	if c.Trello == nil {
+		c.Trello = &TrelloCfg{}
+	}
+	c.Trello.Key, c.Trello.Token = key, tok
+	if err := SaveConfig(c); err != nil {
+		return err
+	}
+	fmt.Println("Chave e token do Trello salvos. Reinicie o servidor: systemctl --user restart mirante-server")
+	return nil
+}

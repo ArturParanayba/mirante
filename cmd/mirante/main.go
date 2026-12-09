@@ -21,6 +21,7 @@ const usage = `Mirante %s
   mirante server calendar add NOME #COR   adiciona uma agenda (pede o endereço iCal secreto)
   mirante server calendar rm NOME         remove uma agenda
   mirante server calendar ls              lista as agendas (sem os endereços)
+  mirante server trello key               guarda a chave e o token do Trello (pede os dois)
   mirante pair                      gera um código para parear o iPad (vale 10 min, uma vez)
   mirante agent                     roda o coletor deste computador
   mirante hook claude|codex         hook PermissionRequest (lê o pedido na entrada padrão)
@@ -53,6 +54,8 @@ func main() {
 		err = server.RemoveCalendar(a[3])
 	case len(a) == 3 && a[0] == "server" && a[1] == "calendar" && a[2] == "ls":
 		err = server.ListCalendars()
+	case len(a) == 3 && a[0] == "server" && a[1] == "trello" && a[2] == "key":
+		err = server.SetTrelloKey()
 	case len(a) == 1 && a[0] == "pair":
 		var code string
 		if code, err = server.NewPairCode(); err == nil {
