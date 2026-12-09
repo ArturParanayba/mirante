@@ -1,0 +1,23 @@
+{
+  "listen": "127.0.0.1:8787",
+  "secureCookie": true,
+  "approvalTimeoutSec": 540,
+  "linksMachine": "mac",
+  "agents": [
+    { "id": "mac", "name": "Mac mini", "tokenSha256": "preenchido por: mirante server add-agent mac \"Mac mini\"" },
+    { "id": "linux", "name": "servidor", "tokenSha256": "preenchido por: mirante server add-agent linux servidor" }
+  ],
+  "calendars": [
+    { "name": "pessoal", "color": "#4ade80", "url": "https://calendar.google.com/calendar/ical/.../private-.../basic.ics" },
+    { "name": "trabalho", "color": "#60a5fa", "url": "endereço secreto no formato iCal (Configurações da agenda → Integrar agenda)" }
+  ],
+  "trello": {
+    "key": "chave da API (trello.com/power-ups/admin)",
+    "token": "token gerado para essa chave",
+    "board": "id curto do quadro: o trecho depois de /b/ no endereço",
+    "columns": ["Em andamento", "Aguardando alguém", "Pendências"],
+    "moveTo": ["Em andamento", "Aguardando alguém", "Pendências", "Feito"],
+    "hide": ["Modelos"],
+    "done": "Feito"
+  }
+}

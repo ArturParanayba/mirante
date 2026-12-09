@@ -1,0 +1,147 @@
+// Package model holds the JSON types shared by the server, the agent and the web page.
+package model
+
+import "encoding/json"
+
+// Machine is one computer's system reading, sent by its agent every couple of seconds.
+type Machine struct {
+	ID       string     `json:"id"`
+	Name     string     `json:"name"`
+	OS       string     `json:"os"`
+	Chip     string     `json:"chip"`
+	Cores    string     `json:"cores"`
+	BootAt   int64      `json:"bootAt"`
+	CPU      float64    `json:"cpu"`
+	Load     [3]float64 `json:"load"`
+	Temp     float64    `json:"temp,omitempty"`
+	MemTotal uint64     `json:"memTotal"`
+	MemUsed  uint64     `json:"memUsed"`
+	SwapUsed uint64     `json:"swapUsed"`
+	MemParts []MemPart  `json:"memParts"`
+	Pressure string     `json:"pressure"`
+	Disks    []Disk     `json:"disks"`
+	NetRx    float64    `json:"netRx"` // bytes per second
+	NetTx    float64    `json:"netTx"`
+	Procs    []Proc     `json:"procs"`
+}
+
+type MemPart struct {
+	Name  string `json:"name"`
+	Bytes uint64 `json:"bytes"`
+}
+
+type Disk struct {
+	Name  string `json:"name"`
+	Total uint64 `json:"total"`
+	Used  uint64 `json:"used"`
+}
+
+type Proc struct {
+	Name string  `json:"name"`
+	CPU  float64 `json:"cpu"`
+	Mem  uint64  `json:"mem"`
+}
+
+// Session is one Claude Code or Codex session seen on a machine.
+type Session struct {
+	ID        string    `json:"id"`
+	Tool      string    `json:"tool"` // claude | codex
+	Machine   string    `json:"machine"`
+	Project   string    `json:"project"`
+	Title     string    `json:"title,omitempty"`
+	Cwd       string    `json:"cwd"`
+	Branch    string    `json:"branch,omitempty"`
+	Model     string    `json:"model,omitempty"`
+	Status    string    `json:"status"` // wait | done | work | idle
+	StartedAt int64     `json:"startedAt"`
+	LastAt    int64     `json:"lastAt"`
+	Tokens    int64     `json:"tokens"`
+	CtxUsed   int64     `json:"ctxUsed"`
+	CtxMax    int64     `json:"ctxMax"`
+	LastMsg   string    `json:"lastMsg,omitempty"`
+	Tools     []ToolUse `json:"tools,omitempty"`
+}
+
+type ToolUse struct {
+	At     int64  `json:"at"`
+	Name   string `json:"name"`
+	Detail string `json:"detail"`
+}
+
+// Limit is one usage window of a subscription (Claude or Codex).
+type Limit struct {
+	Tool      string  `json:"tool"`
+	Key       string  `json:"key"`
+	Label     string  `json:"label"`
+	Used      float64 `json:"used"`
+	WindowSec int64   `json:"windowSec"`
+	ResetsAt  int64   `json:"resetsAt"`
+	Plan      string  `json:"plan,omitempty"`
+	At        int64   `json:"at"`
+}
+
+// Meeting is the call open on a machine, if any.
+type Meeting struct {
+	App   string `json:"app"` // Google Meet | Zoom
+	Title string `json:"title"`
+	URL   string `json:"url,omitempty"`
+	Since int64  `json:"since"`
+	Mic   *bool  `json:"mic"` // nil when the agent can't tell
+	Cam   *bool  `json:"cam"`
+	Hand  bool   `json:"hand"`
+	SysIn bool   `json:"sysIn"` // the Mac's input volume was zeroed by Mirante
+}
+
+// Button is a deck button defined in an agent's config. What it runs stays on the agent.
+type Button struct {
+	ID     string `json:"id"`
+	Tab    string `json:"tab"`
+	Label  string `json:"label"`
+	Icon   string `json:"icon"`
+	Color  string `json:"color"`
+	Kind   string `json:"kind"`   // app | url | keys | media | cmd
+	Detail string `json:"detail"` // shown on the iPad: app name, address, keys or a description
+	Toggle string `json:"toggle,omitempty"`
+}
+
+// Report is what an agent posts to the server.
+type Report struct {
+	Version  string    `json:"version"`
+	Machine  Machine   `json:"machine"`
+	Sessions []Session `json:"sessions"`
+	Limits   []Limit   `json:"limits"`
+	Meeting  *Meeting  `json:"meeting"`
+	Deck     []Button  `json:"deck"`
+	Apps     []string  `json:"apps"`
+}
+
+// ApprovalRequest is what the hook sends; the server answers once the iPad decides.
+type ApprovalRequest struct {
+	Tool       string          `json:"tool"` // claude | codex
+	Session    string          `json:"session"`
+	Cwd        string          `json:"cwd"`
+	ToolName   string          `json:"toolName"`
+	Input      json.RawMessage `json:"input"`
+	Said       string          `json:"said"`
+	TimeoutSec int             `json:"timeoutSec"`
+}
+
+type ApprovalAnswer struct {
+	Decision string `json:"decision"` // allow | deny | "" (no answer: ask in the terminal)
+}
+
+// Command goes from the server to an agent.
+type Command struct {
+	ID     string `json:"id"`
+	Type   string `json:"type"` // deck | custom | meeting | open
+	Button string `json:"button,omitempty"`
+	Kind   string `json:"kind,omitempty"`
+	Value  string `json:"value,omitempty"`
+	Action string `json:"action,omitempty"`
+}
+
+type CommandResult struct {
+	ID  string `json:"id"`
+	OK  bool   `json:"ok"`
+	Msg string `json:"msg"`
+}

@@ -1,0 +1,70 @@
+package server
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+// Stored is what the server keeps between restarts: paired devices, buttons added on the iPad, limit history.
+type Stored struct {
+	Devices   []Device             `json:"devices"`
+	Custom    []Custom             `json:"custom"`
+	LimitHist map[string][]LimitPt `json:"limitHist"`
+}
+
+type Device struct {
+	Name        string `json:"name"`
+	TokenSHA256 string `json:"tokenSha256"`
+	CreatedAt   int64  `json:"createdAt"`
+	SeenAt      int64  `json:"seenAt"`
+}
+
+// Custom is a button made on the iPad: it can only open an app, open an address or press a shortcut.
+type Custom struct {
+	ID      string `json:"id"`
+	Machine string `json:"machine"`
+	Tab     string `json:"tab"`
+	Label   string `json:"label"`
+	Icon    string `json:"icon"`
+	Kind    string `json:"kind"`
+	Value   string `json:"value"`
+}
+
+type LimitPt struct {
+	At   int64   `json:"t"`
+	Used float64 `json:"u"`
+}
+
+func statePath() string { return filepath.Join(StateDir(), "state.json") }
+
+func loadStored() *Stored {
+	s := &Stored{LimitHist: map[string][]LimitPt{}}
+	if b, err := os.ReadFile(statePath()); err == nil {
+		_ = json.Unmarshal(b, s)
+	}
+	if s.LimitHist == nil {
+		s.LimitHist = map[string][]LimitPt{}
+	}
+	return s
+}
+
+func (s *Stored) save() error { return writePrivate(statePath(), s) }
+
+// pairing: `mirante pair` writes a one-time code here; the running server reads it when a device pairs.
+type pairFile struct {
+	CodeSHA256 string `json:"codeSha256"`
+	Expires    int64  `json:"expires"`
+}
+
+func pairPath() string { return filepath.Join(StateDir(), "pair.json") }
+
+func NewPairCode() (string, error) {
+	raw := randToken(5)[:8]
+	code := raw[:4] + "-" + raw[4:]
+	if err := writePrivate(pairPath(), pairFile{CodeSHA256: hashToken(raw), Expires: time.Now().Add(10 * time.Minute).UnixMilli()}); err != nil {
+		return "", err
+	}
+	return code, nil
+}

@@ -1,0 +1,17 @@
+# systemd --user: ~/.config/systemd/user/mirante-server.service
+[Unit]
+Description=Mirante (servidor do painel)
+After=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/mirante server
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=%h/.local/state/mirante %h/.config/mirante
+MemoryMax=150M
+
+[Install]
+WantedBy=default.target

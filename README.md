@@ -4,7 +4,7 @@
 pedidos de autorização do Claude Code e do Codex com **Permitir / Negar**, sessões ativas nos seus computadores,
 limites de uso, agenda, controles de reunião, tarefas do Trello e um deck de atalhos que abre apps no computador.
 
-> **Status:** protótipo da interface pronto (com dados de exemplo). O servidor e o coletor estão em desenvolvimento.
+> **Status:** primeira versão funcional (0.1). Instalação em [docs/instalacao.md](docs/instalacao.md).
 
 | Painel | Deck de atalhos | Tarefas |
 |---|---|---|
@@ -48,10 +48,14 @@ Toque em qualquer card para ver os detalhes.
 Veja [SECURITY.md](SECURITY.md). Em resumo: o servidor só é alcançável pela sua rede Tailscale; o iPad nunca manda
 um comando livre, só o identificador de um botão; autorizações são de uso único; segredos ficam fora do repositório.
 
-## Protótipo
+## Modo demonstração
 
-Abra `web/index.html` num navegador. Deslize para os lados (ou use as setas) para trocar de página;
-`#deck` e `#tarefas` no fim do endereço abrem direto nessas páginas.
+Abra `web/index.html` direto do disco (ou com `?demo` no endereço): a página usa dados de exemplo.
+Deslize para os lados (ou use as setas) para trocar de página; `#deck` e `#tarefas` no fim do endereço abrem direto nessas páginas.
+
+## Consumo
+
+Medido num Mac mini M4: o coletor usa cerca de 17 MB de memória e o servidor 13 MB, com CPU perto de zero.
 
 ## Créditos e licença
 

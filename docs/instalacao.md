@@ -1,0 +1,73 @@
+# Instalação
+
+O Mirante é um executável só (`mirante`), com três papéis:
+
+| Papel | Onde roda | O que faz |
+|---|---|---|
+| `mirante server` | um computador sempre ligado | serve o painel ao iPad e junta os dados |
+| `mirante agent` | cada computador | envia métricas, sessões, limites e reunião; executa os botões do deck |
+| `mirante hook claude\|codex` | cada computador | leva os pedidos de permissão ao iPad |
+
+## 1. Compilar
+
+```sh
+make build   # bin/mirante-darwin-arm64 e bin/mirante-linux-amd64
+```
+
+## 2. Servidor
+
+```sh
+install -m 755 bin/mirante-linux-amd64 ~/.local/bin/mirante
+mirante server init                       # cria ~/.config/mirante/server.json (0600)
+mirante server add-agent linux servidor   # mostra o token deste computador (uma vez só)
+mirante server add-agent mac "Mac mini"
+```
+
+Edite `~/.config/mirante/server.json` (veja `config/server.example.json`): agendas (endereço iCal secreto de cada
+uma) e Trello (chave, token e quadro). O servidor escuta só em `127.0.0.1` ou num IP do Tailscale; ele recusa `0.0.0.0`.
+
+Publique na sua rede Tailscale, com HTTPS (precisa de "HTTPS Certificates" ligado no painel do Tailscale):
+
+```sh
+tailscale serve --bg --https=443 http://127.0.0.1:8787
+```
+
+Sem HTTPS, use `"listen": "100.x.y.z:8787"` (o IP do Tailscale do servidor) e `"secureCookie": false`. O tráfego
+continua cifrado pelo WireGuard do Tailscale.
+
+Serviço: copie `deploy/mirante-server.service` para `~/.config/systemd/user/` e rode
+`systemctl --user enable --now mirante-server`.
+
+## 3. Coletor em cada computador
+
+Crie `~/.config/mirante/agent.json` (modo 0600; veja `config/agent.example.json`) com o endereço do servidor e o
+token do computador. No Mac com o Tailscale em modo userspace, use `"proxy": "socks5://localhost:1055"`.
+
+- Linux: `deploy/mirante-agent.service`.
+- Mac: `deploy/com.mirante.agent.plist` em `~/Library/LaunchAgents/`, depois
+  `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.mirante.agent.plist`.
+
+No Mac, o deck e os controles de reunião pedem duas permissões em Ajustes do Sistema → Privacidade e Segurança:
+**Acessibilidade** (atalhos de teclado e Zoom) e **Automação → Google Chrome** (Meet). Para ler o estado do
+microfone no Meet, ligue no Chrome: Visualizar → Desenvolvedor → Permitir JavaScript de Eventos da Apple.
+
+## 4. Parear o iPad
+
+1. Abra o endereço do servidor no Safari e use Compartilhar → Adicionar à Tela de Início.
+2. Abra o Mirante pela Tela de Início.
+3. No servidor, rode `mirante pair` e digite o código (vale 10 minutos, uma vez).
+
+## 5. Autorizações do Claude Code e do Codex
+
+Claude Code, em `~/.claude/settings.json`:
+
+```json
+{ "hooks": { "PermissionRequest": [ { "matcher": "*", "hooks": [
+  { "type": "command", "command": "/caminho/para/mirante hook claude", "timeout": 600 } ] } ] } }
+```
+
+Codex, em `~/.codex/hooks.json`, o mesmo bloco com `mirante hook codex`.
+
+O hook espera a resposta do iPad por até `approvalTimeoutSec` (padrão 540 s). Sem resposta, com o servidor fora do ar
+ou sem configuração, ele não responde nada e o pedido segue no terminal, como sem o Mirante. Ele só permite uma vez
+ou nega; nunca grava "sempre permitir".

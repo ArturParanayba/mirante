@@ -1,0 +1,25 @@
+{
+  "server": "https://servidor.sua-rede.ts.net",
+  "token": "mir_... (de: mirante server add-agent)",
+  "proxy": "socks5://localhost:1055",
+  "approvalTimeoutSec": 540,
+  "disks": [
+    { "name": "Interno", "path": "/System/Volumes/Data" },
+    { "name": "Externo", "path": "/Volumes/Externo" }
+  ],
+  "deck": [
+    { "id": "iterm", "tab": "fav", "label": "iTerm", "icon": "terminal", "color": "#94a3b8", "kind": "app", "app": "iTerm" },
+    { "id": "vscode", "tab": "fav", "label": "VS Code", "icon": "code", "color": "#60a5fa", "kind": "app", "app": "Visual Studio Code" },
+    { "id": "chrome", "tab": "fav", "label": "Chrome", "icon": "chrome", "color": "#facc15", "kind": "app", "app": "Google Chrome" },
+    { "id": "claude", "tab": "fav", "label": "Claude", "icon": "asterisk", "color": "#e07a55", "kind": "app", "app": "Claude" },
+    { "id": "play", "tab": "media", "label": "Tocar", "icon": "play", "color": "#4ade80", "kind": "media", "media": "playpause", "toggle": "play" },
+    { "id": "next", "tab": "media", "label": "Próxima", "icon": "skip-forward", "color": "#4ade80", "kind": "media", "media": "next" },
+    { "id": "volup", "tab": "media", "label": "Volume +", "icon": "volume-2", "color": "#2dd4bf", "kind": "media", "media": "volup" },
+    { "id": "voldown", "tab": "media", "label": "Volume −", "icon": "volume-1", "color": "#2dd4bf", "kind": "media", "media": "voldown" },
+    { "id": "mute", "tab": "media", "label": "Mudo", "icon": "volume-x", "color": "#f5b83d", "kind": "media", "media": "mute", "toggle": "mute" },
+    { "id": "lock", "tab": "sys", "label": "Bloquear", "icon": "lock", "color": "#f87171", "kind": "keys", "keys": "ctrl+cmd+q" },
+    { "id": "shot", "tab": "sys", "label": "Print de área", "icon": "scissors", "color": "#f472b6", "kind": "keys", "keys": "cmd+shift+4" },
+    { "id": "sleepdisplay", "tab": "sys", "label": "Apagar tela", "icon": "monitor-off", "color": "#94a3b8", "kind": "cmd", "argv": ["/usr/bin/pmset", "displaysleepnow"], "detail": "pmset displaysleepnow" },
+    { "id": "proj-mirante", "tab": "proj", "label": "mirante", "icon": "folder-code", "color": "#a78bfa", "kind": "cmd", "argv": ["/usr/bin/open", "-a", "Visual Studio Code", "/Users/voce/code/mirante"], "detail": "Abre o projeto no VS Code" }
+  ]
+}

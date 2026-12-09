@@ -1,0 +1,14 @@
+# systemd --user: ~/.config/systemd/user/mirante-agent.service
+[Unit]
+Description=Mirante (coletor deste computador)
+After=network-online.target mirante-server.service
+
+[Service]
+ExecStart=%h/.local/bin/mirante agent
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+MemoryMax=100M
+
+[Install]
+WantedBy=default.target

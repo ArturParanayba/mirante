@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- ~/Library/LaunchAgents/com.mirante.agent.plist  (troque CAMINHO_DO_BINARIO e HOME) -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.mirante.agent</string>
+  <key>ProgramArguments</key><array><string>CAMINHO_DO_BINARIO</string><string>agent</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ProcessType</key><string>Background</string>
+  <key>LowPriorityIO</key><true/>
+  <key>StandardErrorPath</key><string>HOME/Library/Logs/mirante-agent.log</string>
+  <key>StandardOutPath</key><string>HOME/Library/Logs/mirante-agent.log</string>
+</dict>
+</plist>
