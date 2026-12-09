@@ -233,7 +233,7 @@ function limits() {
 }
 function pcs() {
   $('pcs').innerHTML = PCS.map((p, i) => `<button class="card pc tap" data-pc="${i}"><div class="nm"><i class="dot on${p.online ? '' : ' off'}"></i>${esc(p.nm)}<span class="more">›</span></div>
-      <div class="cpu"><b class="num">${p.online ? p.cpu + '%' : 'offline'}</b><span>${p.online ? 'CPU' : p.seen ? 'visto há ' + ago(Date.now() - p.seen) : 'nunca conectou'}</span></div>
+      <div class="cpu${p.online ? '' : ' off'}"><b class="num">${p.online ? p.cpu + '%' : 'offline'}</b><span>${p.online ? 'CPU' : p.seen ? 'visto há ' + ago(Date.now() - p.seen) : 'nunca conectou'}</span></div>
       <div class="spark" id="sp${i}"></div>
       <div class="m" style="width:100%"><div class="row"><span>RAM</span><b class="num">${br(p.ram[0])} / ${p.ram[1]} GB</b></div>
         <div class="bar"><i style="width:${(p.ram[0] / p.ram[1] * 100).toFixed(0)}%;background:var(--violet)"></i></div></div>
