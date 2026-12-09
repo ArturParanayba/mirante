@@ -32,6 +32,9 @@ Publique na sua rede Tailscale, com HTTPS (precisa de "HTTPS Certificates" ligad
 tailscale serve --bg --https=443 http://127.0.0.1:8787
 ```
 
+Se outra coisa já usa a porta 443 no servidor (um OpenVPN Access Server, por exemplo), use outra: `--https=8443`, e o
+endereço passa a ser `https://servidor.sua-rede.ts.net:8443`.
+
 Sem HTTPS, use `"listen": "100.x.y.z:8787"` (o IP do Tailscale do servidor) e `"secureCookie": false`. O tráfego
 continua cifrado pelo WireGuard do Tailscale.
 
