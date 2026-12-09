@@ -21,6 +21,10 @@ limites de uso, agenda, controles de reunião, tarefas do Trello e um deck de at
 - **Agenda:** Google Agenda de várias contas, com a próxima reunião e controles de microfone, câmera e saída
   durante chamadas no Meet ou no Zoom.
 - **Tarefas:** um quadro do Trello em colunas ou por prazo.
+- **Avisos:** som e a tela piscando quando chega um pedido de autorização, quando uma sessão termina, quando uma
+  reunião vai começar ou quando um serviço cai.
+- **Serviços:** containers do Docker, a última execução do CI de cada repositório e sites vigiados, em bolinhas.
+- **Clima e modo noite:** a previsão embaixo do relógio; à noite, um relógio escuro que some quando algo precisa de você.
 - **Deck:** botões grandes que abrem apps, sites, projetos e atalhos de teclado no computador.
 
 Toque em qualquer card para ver os detalhes.

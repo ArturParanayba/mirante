@@ -134,7 +134,8 @@ function clock() {
 function status() {
   const n = APPROVALS.length;
   $('status').innerHTML = (OFFLINE ? '<span class="w off">sem conexão com o servidor</span>' : '') + PCS.map(p => `<span><i class="dot on${p.online ? '' : ' off'}"></i>${esc(p.nm)}</span>`).join('') +
-    `<span>Claude <b>${topUse('claude')}</b></span><span>Codex <b>${topUse('codex')}</b></span>` + (MEET.on ? `<span style="color:${MEET.mic === false ? 'var(--red)' : 'var(--green)'};font-weight:700">${MEET.mic === false ? 'Mic mudo' : MEET.mic ? 'Mic ligado' : 'Em reunião'}</span>` : '') + (n ? `<span class="w">${n} aguardando</span>` : '');
+    `<span>Claude <b>${topUse('claude')}</b></span><span>Codex <b>${topUse('codex')}</b></span>` + (MEET.on ? `<span style="color:${MEET.mic === false ? 'var(--red)' : 'var(--green)'};font-weight:700">${MEET.mic === false ? 'Mic mudo' : MEET.mic ? 'Mic ligado' : 'Em reunião'}</span>` : '') + (n ? `<span class="w">${n} aguardando</span>` : '') +
+    `<button class="gear" data-set aria-label="Ajustes: sons e modo noite"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>`;
 }
 const dayKey = d => { const a = new Date(d); a.setHours(0, 0, 0, 0); return +a; };
 const dayLabel = k => { const t = dayKey(Date.now()); return k === t ? 'HOJE' : k === t + D ? 'AMANHÃ' : new Date(k).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase(); };
@@ -162,13 +163,21 @@ function agenda() {
     $('next').innerHTML = `<div class="lbl">AGORA · faltam ${dur(cur.e - now)}<span class="more">›</span></div><h3>${esc(cur.n)}</h3>
       <p>${hm(cur.s)}–${hm(cur.e)} · ${esc(place(cur))}${nxt ? ' · depois: ' + esc(nxt.n) : ''}</p><div class="bar"><i style="width:${p.toFixed(1)}%"></i></div>` + joinBtn(cur);
   } else if (nxt) {
-    $('next').innerHTML = `<div class="lbl">PRÓXIMA · em ${dur(nxt.s - now)}<span class="more">›</span></div><h3>${esc(nxt.n)}</h3><p>${hm(nxt.s)}–${hm(nxt.e)} · ${esc(place(nxt))}</p>` + (nxt.s - now < 10 * MIN ? joinBtn(nxt) : '');
+    const left = nxt.s - now, ringOn = left <= H;
+    $('next').innerHTML = `<div class="lbl">PRÓXIMA · em ${dur(left)}<span class="more">›</span></div>${ringOn ? cdRing(left) : ''}<div${ringOn ? ' class="wring"' : ''}><h3>${esc(nxt.n)}</h3><p>${hm(nxt.s)}–${hm(nxt.e)} · ${esc(place(nxt))}</p></div>` + (left < 10 * MIN ? joinBtn(nxt) : '');
   }
   nx.dataset.ev = show ? show.id : '';
   if (!show) nx.innerHTML = ACC.length ? '<div class="lbl">AGENDA</div><h3>Nada nos próximos dias</h3>' : '<div class="lbl">AGENDA</div><h3>Agenda não configurada</h3><p>No servidor: mirante server calendar add NOME "#cor"</p>';
   }
   $('agenda').innerHTML = evRows(EVENTS.filter(e => +e.e > now && e.s - now < 3 * D));
   $('legend').innerHTML = ACC.map(a => `<span><i class="dot" style="background:${a.c}"></i>${a.id}</span>`).join('');
+}
+// the ring empties during the last hour before the next event
+function cdRing(ms) {
+  const f = Math.max(0, Math.min(1, ms / H)), C = 2 * Math.PI * 23, c = ms < 10 * MIN ? 'var(--amber)' : 'var(--blue)';
+  return `<div class="cdr" aria-label="faltam ${Math.max(1, Math.floor(ms / MIN))} minutos"><svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="23" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="5"/>
+    <circle cx="28" cy="28" r="23" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round" transform="rotate(-90 28 28)" stroke-dasharray="${(C * f).toFixed(1)} ${C.toFixed(1)}"/></svg>
+    <b class="num">${Math.max(1, Math.floor(ms / MIN))}</b><small>min</small></div>`;
 }
 const countdown = a => `senão volta para o terminal em ${Math.floor(a.left / 60)}:${pad(a.left % 60)}`;
 function approval() {
@@ -249,7 +258,7 @@ function openSheet(kind, arg) { cur = { kind, arg }; $('modal').classList.add('o
 function closeSheet() { cur = null; $('modal').classList.remove('open'); }
 function sheet() {
   if (!cur) return;
-  const el = $('sheet'), top = el.scrollTop, B = { event: evSheet, week: weekSheet, approval: apSheet, session: ssSheet, limit: limSheet, pc: pcSheet, tile: tileSheet, add: addSheet, meet: meetSheet, tcard: tcSheet, info: infoSheet }[cur.kind];
+  const el = $('sheet'), top = el.scrollTop, B = { event: evSheet, week: weekSheet, approval: apSheet, session: ssSheet, limit: limSheet, pc: pcSheet, tile: tileSheet, add: addSheet, meet: meetSheet, tcard: tcSheet, info: infoSheet, wx: wxSheet, svc: svSheet, svall: svAllSheet, set: setSheet }[cur.kind];
   const out = B(cur.arg); if (!out) { closeSheet(); return; }
   el.innerHTML = `<button class="x" data-close aria-label="Fechar">×</button>` + out.html;
   out.after && out.after(); el.scrollTop = top;
@@ -592,6 +601,209 @@ document.addEventListener('pointermove', e => { if (lp && Math.hypot(e.clientX -
 ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { clearTimeout(lp); lp = null; }));
 document.addEventListener('contextmenu', e => { if (e.target.closest('.tile')) e.preventDefault(); });
 
+/* ---------- weather (Open-Meteo through the server) ---------- */
+let WX = null;
+const wxIcon = (c, day = true) => c === 0 ? (day ? 'sun' : 'moon') : c <= 2 ? (day ? 'cloud-sun' : 'cloud-moon') : c === 3 ? 'cloud' : c <= 48 ? 'cloud-fog'
+  : c <= 57 ? 'cloud-drizzle' : c <= 67 || (c >= 80 && c <= 82) ? 'cloud-rain' : c <= 86 ? 'cloud-snow' : 'cloud-lightning';
+const wxText = c => ({ 0: 'Céu limpo', 1: 'Quase limpo', 2: 'Parcialmente nublado', 3: 'Nublado', 45: 'Neblina', 48: 'Neblina', 51: 'Garoa fraca', 53: 'Garoa', 55: 'Garoa forte',
+  56: 'Garoa gelada', 57: 'Garoa gelada', 61: 'Chuva fraca', 63: 'Chuva', 65: 'Chuva forte', 66: 'Chuva gelada', 67: 'Chuva gelada', 71: 'Neve fraca', 73: 'Neve', 75: 'Neve forte',
+  77: 'Neve', 80: 'Pancadas fracas', 81: 'Pancadas de chuva', 82: 'Pancadas fortes', 85: 'Neve', 86: 'Neve', 95: 'Trovoadas', 96: 'Trovoadas com granizo', 99: 'Trovoadas com granizo' })[c] || '';
+const deg = v => Math.round(v) + '°';
+function weather() {
+  const el = $('wx');
+  if (!WX) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = `<i data-lucide="${wxIcon(WX.code, WX.day)}"></i><b class="num">${deg(WX.temp)}</b>
+    <span class="num">↑${deg(WX.max)} ↓${deg(WX.min)}</span>${WX.rain >= 20 ? `<span class="num rain"><i data-lucide="umbrella"></i>${WX.rain}%</span>` : `<span class="d">${esc(wxText(WX.code))}</span>`}`;
+  icons();
+}
+function wxSheet() {
+  if (!WX) return null;
+  const t = WX.tomorrow;
+  return { html: `<div class="who"><i data-lucide="map-pin"></i>${esc(WX.place)} · atualizado ${Date.now() - WX.at < MIN ? 'agora' : 'há ' + ago(Date.now() - WX.at)}</div>
+    <h3>${deg(WX.temp)} · ${esc(wxText(WX.code))}</h3><p class="lead">Sensação de ${deg(WX.feels)} · hoje ↑${deg(WX.max)} ↓${deg(WX.min)} · chance de chuva ${WX.rain}%</p>
+    <div class="hours">${(WX.hours || []).map((h, i) => { const d = new Date(h.at), day = d.getHours() >= 6 && d.getHours() < 18;
+      return `<div${i === 0 ? ' class="now"' : ''}><small>${i === 0 ? 'agora' : pad(d.getHours()) + 'h'}</small><i data-lucide="${wxIcon(h.code, day)}"></i><b class="num">${deg(h.temp)}</b><span class="num${h.rain >= 40 ? ' rain' : ''}">${h.rain}%</span></div>`; }).join('')}</div>
+    ${t ? `<div class="box" style="margin-top:14px;display:flex;align-items:center;gap:12px"><i data-lucide="${wxIcon(t.code)}" style="width:34px;height:34px"></i>
+      <div><b>Amanhã · ${esc(wxText(t.code))}</b><div style="color:var(--mute)">↑${deg(t.max)} ↓${deg(t.min)} · chance de chuva ${t.rain}%</div></div></div>` : ''}
+    <p class="note" style="margin-top:14px">Previsão do Open-Meteo, lida pelo servidor a cada 15 minutos.</p>`, after: icons };
+}
+
+/* ---------- services: Docker, CI and the sites the server checks ---------- */
+let SERVICES = [];
+const SVC = { fail: ['var(--red)', 'com problema'], warn: ['var(--amber)', 'instável'], run: ['var(--blue)', 'rodando'], ok: ['var(--green)', 'ok'], off: ['var(--dim)', 'parado'] };
+const svOrder = { fail: 0, warn: 1, run: 2, ok: 3, off: 4 };
+const svName = s => s.kind === 'docker' ? 'Docker · ' + s.pc : s.name;
+if (DEMO) {                                                   // sample data, fictional
+  const h0 = new Date(t0); h0.setMinutes(0, 0, 0);
+  WX = { place: 'Cidade de exemplo', temp: 27.4, feels: 29, code: 2, day: true, max: 31, min: 19, rain: 40, at: t0 - 4 * MIN,
+    tomorrow: { code: 81, max: 29, min: 20, rain: 70 }, hours: Array.from({ length: 13 }, (_, i) => ({ at: +h0 + i * H, temp: 27 + Math.round(Math.sin(i / 3) * 3), rain: [10, 10, 20, 40, 60, 40, 20, 10, 10, 5, 5, 5, 10][i], code: [2, 2, 3, 80, 81, 80, 3, 2, 1, 0, 0, 0, 1][i] })) };
+  SERVICES = [
+    { key: 'mac:docker', kind: 'docker', name: 'Docker', pc: 'Mac mini', state: 'ok', detail: '3 rodando', at: t0, items: [{ name: 'api-postgres-1', state: 'ok', detail: 'Up 2 days (healthy) · postgres:17' }, { name: 'api-redis-1', state: 'ok', detail: 'Up 2 days · redis:7' }, { name: 'otel-collector', state: 'ok', detail: 'Up 5 hours · otel/opentelemetry-collector' }] },
+    { key: 'linux:docker', kind: 'docker', name: 'Docker', pc: 'servidor', state: 'fail', detail: '1 com problema · 4 rodando', at: t0, items: [{ name: 'worker-relatorios', state: 'fail', detail: 'Exited (1) 12 minutes ago · relatorios:latest' }, { name: 'nginx', state: 'ok', detail: 'Up 34 days · nginx:1.27' }] },
+    { key: 'mac:ci:exemplo/api-pagamentos', kind: 'ci', name: 'api-pagamentos', pc: 'Mac mini', state: 'ok', detail: 'CI passou · main', url: 'https://github.com', at: t0, since: t0 - 25 * MIN, items: [{ name: 'Retentativas no consumidor da fila', state: 'ok', detail: 'CI · main' }] },
+    { key: 'mac:ci:exemplo/site-redesign', kind: 'ci', name: 'site-redesign', pc: 'Mac mini', state: 'run', detail: 'Deploy rodando · feat/nova-home', url: 'https://github.com', at: t0, since: t0 - 3 * MIN, items: [{ name: 'Nova home', state: 'run', detail: 'Deploy · feat/nova-home' }] },
+    { key: 'http:site', kind: 'http', name: 'site', state: 'ok', detail: 'HTTP 200 · 312 ms', url: 'https://example.com', at: t0, since: t0 - 3 * D },
+    { key: 'http:api', kind: 'http', name: 'api', state: 'ok', detail: 'HTTP 200 · 188 ms', url: 'https://example.com/health', at: t0, since: t0 - 3 * D }
+  ];
+}
+function services() {
+  const box = $('svc');
+  if (!SERVICES.length) { box.hidden = true; return; }
+  box.hidden = false;
+  const list = SERVICES.slice().sort((a, b) => svOrder[a.state] - svOrder[b.state] || svName(a).localeCompare(svName(b)));
+  const bad = list.filter(s => s.state === 'fail').length, warn = list.filter(s => s.state === 'warn').length;
+  const quiet = list.filter(s => s.state === 'ok' || s.state === 'off'), ok = quiet.filter(s => s.state === 'ok').length;
+  $('svsum').textContent = bad || warn ? '' : ok === list.length ? `todos ok` : `${ok} de ${list.length} ok`;
+  $('svlist').innerHTML = list.filter(s => !quiet.includes(s)).map(s => `<button class="sv ${s.state}" data-sv="${esc(s.key)}"><i class="dot" style="background:${SVC[s.state][0]}"></i>${esc(svName(s))}</button>`).join('') +
+    (quiet.length ? `<span class="svdots">${quiet.map(s => `<i class="dot${s.state === 'ok' ? ' on' : ''}" title="${esc(svName(s))}"></i>`).join('')}</span>` : '');
+}
+function svAllSheet() {
+  const list = SERVICES.slice().sort((a, b) => svOrder[a.state] - svOrder[b.state] || svName(a).localeCompare(svName(b)));
+  return { html: `<div class="who">Docker, CI e sites</div><h3>Serviços</h3><p class="lead">${list.filter(s => s.state === 'ok').length} de ${list.length} ok · toque em um para ver o detalhe</p>
+    ${list.map(s => `<button class="ss tap" data-sv="${esc(s.key)}"><i class="dot" style="background:${SVC[s.state][0]}"></i><i data-lucide="${s.kind === 'docker' ? 'container' : s.kind === 'ci' ? 'git-branch' : 'globe'}" style="width:18px;height:18px;color:var(--mute)"></i>
+      <span class="p">${esc(svName(s))}<small>${esc(s.detail || SVC[s.state][1])}</small></span><span class="a" style="color:${SVC[s.state][0]}">${SVC[s.state][1]}</span></button>`).join('')}
+    <p class="note" style="margin-top:10px">Os sites são vigiados pelo servidor a cada minuto; o Docker e o CI, pelo agente de cada computador. Para mudar a lista: <code>mirante server check add|rm|ls</code> no servidor e <code>"ci"</code> no agent.json do Mac.</p>`, after: icons };
+}
+function svSheet(key) {
+  const s = SERVICES.find(x => x.key === key); if (!s) return null;
+  const kind = { docker: 'Containers Docker', ci: 'GitHub Actions', http: 'Site vigiado pelo servidor' }[s.kind];
+  const where = s.kind === 'http' ? 'servidor' : s.pc;
+  return { html: `<div class="who"><i class="dot" style="background:${SVC[s.state][0]}"></i>${esc(kind)} · ${esc(where)}</div>
+    <h3>${esc(svName(s))}</h3><p class="lead" style="color:${SVC[s.state][0]}">${esc(s.detail || SVC[s.state][1])}</p>
+    <div class="box"><dl class="kv"><dt>Situação</dt><dd>${cap(SVC[s.state][1])}${s.since ? ' · ' + (s.kind === 'ci' ? 'começou' : 'desde') + ' há ' + dur(Math.max(MIN, Date.now() - s.since)) : ''}</dd>
+      <dt>Lido</dt><dd>${Date.now() - s.at < MIN ? 'agora' : 'há ' + ago(Date.now() - s.at)}</dd>${s.url && s.kind !== 'docker' ? `<dt>Endereço</dt><dd>${esc(s.url.replace(/^https?:\/\//, ''))}</dd>` : ''}</dl></div>
+    ${(s.items || []).length ? `<h5>${s.kind === 'docker' ? 'CONTAINERS' : 'ÚLTIMA EXECUÇÃO'}</h5><div class="svitems">${s.items.map(it => `<div><i class="dot" style="background:${SVC[it.state] ? SVC[it.state][0] : 'var(--dim)'}"></i><b>${esc(it.name)}</b><small>${esc(it.detail)}</small></div>`).join('')}</div>` : ''}
+    ${s.kind === 'docker' ? '<p class="note" style="margin-top:14px">Mostra os containers rodando e os que pararam com erro nas últimas 24 horas.</p>' : ''}
+    ${s.url && s.kind !== 'docker' ? `<div class="foot"><a href="${esc(s.url)}" target="_blank" rel="noopener">Abrir aqui no iPad</a><span style="margin-right:auto"></span>${s.kind === 'ci' ? `<button class="btn allow" data-svopen="${esc(s.key)}">Abrir no Mac</button>` : ''}</div>` : ''}` };
+}
+
+/* ---------- sounds, flash and preferences (kept on this iPad) ---------- */
+const PREFS_SLOT = 'mirante.prefs.v1';
+const PREF = Object.assign({ snd: true, sndDone: true, sndMeet: true, sndSvc: true, night: true, nFrom: '22:00', nTo: '07:00', idle: 0 }, (() => { try { return JSON.parse(localStorage.getItem(PREFS_SLOT) || '{}'); } catch (e) { return {}; } })());
+const savePref = () => { try { localStorage.setItem(PREFS_SLOT, JSON.stringify(PREF)); } catch (e) {} };
+let actx = null;
+function unlockAudio() {
+  if (!actx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; actx = new C(); }
+  if (actx.state === 'suspended') actx.resume();
+}
+document.addEventListener('pointerdown', unlockAudio, { passive: true });   // iOS only lets a page play sound after a tap
+const SOUNDS = {
+  ap: [[880, 0, .3, .28], [1318.5, .14, .45, .24], [880, .62, .3, .28], [1318.5, .76, .55, .24]],
+  done: [[659.25, 0, .35, .12], [987.77, .12, .5, .1]],
+  meet: [[523.25, 0, .55, .16], [659.25, .18, .55, .14], [783.99, .36, .8, .13]],
+  down: [[493.88, 0, .35, .2], [369.99, .22, .7, .2]]
+};
+function play(name) {
+  if (!actx || actx.state !== 'running') return;
+  const t = actx.currentTime + .03;
+  SOUNDS[name].forEach(([f, s, d, g]) => {
+    const o = actx.createOscillator(), v = actx.createGain();
+    o.type = 'sine'; o.frequency.value = f;
+    v.gain.setValueAtTime(0, t + s); v.gain.linearRampToValueAtTime(g, t + s + .02); v.gain.exponentialRampToValueAtTime(.0001, t + s + d);
+    o.connect(v); v.connect(actx.destination); o.start(t + s); o.stop(t + s + d + .05);
+  });
+}
+function flash(color) {
+  const f = $('flash'); f.style.setProperty('--fc', color || 'rgba(248,113,113,.9)');
+  f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+}
+let primed = false, doneAt = 0;
+const seenAp = new Map(), prevSt = new Map(), prevSvc = new Map(), meetWarned = new Set();
+function notify() {                                            // compares the new snapshot with the last one
+  const now = Date.now();
+  APPROVALS.forEach(a => { if (!seenAp.has(a.id)) { seenAp.set(a.id, { at: now, again: false }); if (primed) { if (PREF.snd) play('ap'); flash(); wakeUp(); } } });
+  for (const id of [...seenAp.keys()]) if (!APPROVALS.some(a => a.id === id)) seenAp.delete(id);
+  SESSIONS.forEach(s => {
+    if (primed && prevSt.get(s.id) === 'work' && s.st === 'done' && now - doneAt > 8000) { doneAt = now; if (PREF.sndDone) play('done'); flash('rgba(96,165,250,.8)'); }
+    prevSt.set(s.id, s.st);
+  });
+  SERVICES.forEach(s => {
+    const p = prevSvc.get(s.key);
+    if (primed && p && p !== 'fail' && s.state === 'fail') { if (PREF.sndSvc) play('down'); toast(`${svName(s)} com problema: ${s.detail}`); }
+    prevSvc.set(s.key, s.state);
+  });
+  primed = true;
+}
+function remind() {                                            // every second: pending approvals and meetings about to start
+  const now = Date.now();
+  APPROVALS.forEach(a => { const s = seenAp.get(a.id); if (s && !s.again && now - s.at > 2 * MIN) { s.again = true; if (PREF.snd) play('ap'); flash(); } });
+  const nxt = EVENTS.find(e => +e.s > now);
+  if (nxt && nxt.s - now <= 2 * MIN && !meetWarned.has(nxt.id)) {
+    meetWarned.add(nxt.id);
+    if (PREF.sndMeet) play('meet');
+    flash('rgba(96,165,250,.85)'); wakeUp(); toast(`${nxt.n} começa em ${Math.max(1, Math.ceil((nxt.s - now) / MIN))} min`);
+  }
+}
+
+/* ---------- night mode: a dim clock when nobody is looking ---------- */
+let lastTouch = Date.now(), NIGHT = false, nightForce = false;
+document.addEventListener('pointerdown', () => { lastTouch = Date.now(); }, { capture: true, passive: true });
+const mins = s => { const [h, m] = String(s).split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+function inNightWindow() {
+  const d = new Date(), n = d.getHours() * 60 + d.getMinutes(), a = mins(PREF.nFrom), b = mins(PREF.nTo);
+  return a === b ? false : a < b ? n >= a && n < b : n >= a || n < b;
+}
+function wakeUp() { lastTouch = Date.now(); nightForce = false; if (NIGHT) setNight(false); }
+function setNight(on) {
+  NIGHT = on; $('night').hidden = !on; document.body.classList.toggle('sleeping', on);
+  if (on) { closeSheet(); nightTick(true); }
+}
+function nightWanted() {
+  if (APPROVALS.length || MEET.on) return false;
+  if (nightForce) return true;
+  if (!PREF.night) return false;
+  const idle = Date.now() - lastTouch;
+  return (inNightWindow() && idle > 2 * MIN) || (PREF.idle > 0 && idle > PREF.idle * MIN);
+}
+let nightMove = 0;
+function nightTick(force) {
+  const want = nightWanted();
+  if (want !== NIGHT) setNight(want);
+  if (!NIGHT) return;
+  const d = new Date(), now = +d;
+  $('ntime').textContent = hm(d);
+  $('ndate').textContent = cap(d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }));
+  const nxt = EVENTS.find(e => +e.s > now), tom = dayKey(now) + D;
+  $('nnext').innerHTML = nxt && nxt.s - now < 18 * H ? `<i class="dot" style="background:${col(nxt.acc)}"></i>${dayKey(nxt.s) === tom ? 'Amanhã' : 'Hoje'} ${hm(nxt.s)} · ${esc(nxt.n)}` : 'Nada na agenda até amanhã';
+  const wxh = WX ? `<i data-lucide="${wxIcon(WX.code, WX.day)}"></i>${deg(WX.temp)} agora${WX.tomorrow ? ` · amanhã ↑${deg(WX.tomorrow.max)} ↓${deg(WX.tomorrow.min)}${WX.tomorrow.rain >= 30 ? ', chuva ' + WX.tomorrow.rain + '%' : ''}` : ''}` : '';
+  if ($('nwx').dataset.h !== wxh) { $('nwx').dataset.h = wxh; $('nwx').innerHTML = wxh; icons(); }
+  const work = SESSIONS.filter(s => s.st === 'work').length;
+  $('nwork').textContent = work ? `${work} ${work === 1 ? 'sessão trabalhando' : 'sessões trabalhando'}` : '';
+  if (force || now - nightMove > 60000) {                    // shift a little every minute so nothing burns in
+    nightMove = now; $('nbox').style.transform = `translate(${Math.round((Math.random() - .5) * 60)}px,${Math.round((Math.random() - .5) * 40)}px)`;
+    icons();
+  }
+}
+
+/* ---------- settings sheet ---------- */
+const STANDALONE = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+function setSheet() {
+  const ck = (k, t, sub) => `<label class="pref"><span>${t}${sub ? `<small>${sub}</small>` : ''}</span><input type="checkbox" data-pref="${k}"${PREF[k] ? ' checked' : ''}></label>`;
+  const times = Array.from({ length: 48 }, (_, i) => pad(Math.floor(i / 2)) + ':' + (i % 2 ? '30' : '00'));
+  const sel = (k, arr) => `<select data-pref="${k}">${arr.map(([v, n]) => `<option value="${v}"${String(PREF[k]) === String(v) ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
+  return { html: `<div class="who">Ajustes deste iPad</div><h3>Avisos e modo noite</h3>
+    ${STANDALONE ? '' : `<div class="box hint"><b>Instale na Tela de Início</b><p>No Safari, toque em <b>Compartilhar</b> (o quadrado com a seta, ao lado do endereço) e depois em <b>Adicionar à Tela de Início</b>. O Mirante abre em tela cheia, sem as barras do Safari. Na primeira vez ele pede um novo pareamento: rode <code>mirante pair</code> no servidor.</p></div>`}
+    <h5>SONS</h5><div class="box prefs">
+      ${ck('snd', 'Pedido de autorização', 'toca, pisca a tela e repete depois de 2 minutos')}
+      ${ck('sndDone', 'Sessão terminou', 'quando o Claude ou o Codex param e é a sua vez')}
+      ${ck('sndMeet', 'Reunião começando', '2 minutos antes de cada compromisso')}
+      ${ck('sndSvc', 'Serviço com problema', 'quando um site, o CI ou um container cai')}
+      <div class="foot" style="margin:6px 0 0"><small>O iPad só toca som depois de um toque na tela, e não toca com o Mirante fechado ou a tela bloqueada.</small><button class="btn ghost" data-test>Testar som</button></div></div>
+    <h5>MODO NOITE</h5><div class="box prefs">
+      ${ck('night', 'Relógio escuro à noite', 'some sozinho com pedido de autorização, reunião ou um toque')}
+      <label class="pref"><span>Das</span>${sel('nFrom', times.map(t => [t, t]))}</label>
+      <label class="pref"><span>Até</span>${sel('nTo', times.map(t => [t, t]))}</label>
+      <label class="pref"><span>Também de dia, sem uso por<small>o painel fica escuro até alguém tocar</small></span>${sel('idle', [[0, 'nunca'], [15, '15 min'], [30, '30 min'], [60, '1 hora'], [120, '2 horas']])}</label>
+      <div class="foot" style="margin:6px 0 0"><small>O brilho da tela continua o mesmo: o iPad não deixa uma página mudar o brilho.</small><button class="btn ghost" data-nightnow>Ver agora</button></div></div>` };
+}
+document.addEventListener('change', e => {
+  const k = e.target.dataset && e.target.dataset.pref; if (!k) return;
+  PREF[k] = e.target.type === 'checkbox' ? e.target.checked : k === 'idle' ? +e.target.value : e.target.value;
+  savePref();
+});
+$('night').addEventListener('click', () => { wakeUp(); });
+
 /* ---------- pages ---------- */
 const pagesEl = $('pages'), PAGE_IDS = ['painel', 'deck', 'tarefas'];
 const pageIdx = () => Math.round(pagesEl.scrollLeft / Math.max(1, pagesEl.clientWidth));
@@ -603,10 +815,17 @@ window.addEventListener('hashchange', () => goPage(Math.max(0, PAGE_IDS.indexOf(
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-info],[data-dec],[data-close],[data-ss],[data-ap],[data-lim],[data-pc],[data-ev],[data-tile],[data-tab],[data-add],[data-del],[data-fire],[data-go],[data-meet],[data-tc],[data-mv],[data-tv],[data-tf],[data-otr],#agHead,#approval.ap');
+  const t = e.target.closest('[data-set],[data-sv],#svc,[data-svopen],[data-test],[data-nightnow],#wx,[data-info],[data-dec],[data-close],[data-ss],[data-ap],[data-lim],[data-pc],[data-ev],[data-tile],[data-tab],[data-add],[data-del],[data-fire],[data-go],[data-meet],[data-tc],[data-mv],[data-tv],[data-tf],[data-otr],#agHead,#approval.ap');
   if (!t) { if (e.target.id === 'modal') closeSheet(); return; }
   if (t.dataset.dec !== undefined) { e.stopPropagation(); decide(t.dataset.dec === '1', +(t.dataset.i || 0)); return; }
   if (t.dataset.close !== undefined) return closeSheet();
+  if (t.dataset.set !== undefined) return openSheet('set');
+  if (t.dataset.sv) return openSheet('svc', t.dataset.sv);
+  if (t.dataset.svopen) return DEMO ? toast('Abrindo a execução do CI no Mac mini') : send('POST', 'api/services/open', { key: t.dataset.svopen }, 'Abrindo no computador');
+  if (t.dataset.test !== undefined) { unlockAudio(); setTimeout(() => play('ap'), 60); flash(); return; }
+  if (t.dataset.nightnow !== undefined) { closeSheet(); nightForce = true; return setNight(true); }
+  if (t.id === 'wx') return openSheet('wx');
+  if (t.id === 'svc') return openSheet('svall');
   if (t.dataset.tile) { if (lpDone) { lpDone = false; return; } return fire(t.dataset.tile); }
   if (t.dataset.tab) { tab = t.dataset.tab; return renderDeck(); }
   if (t.dataset.add !== undefined) return openSheet('add');
@@ -636,7 +855,7 @@ document.addEventListener('keydown', e => {
 });
 let tt;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2600); }
-function render() { status(); agenda(); approval(); sessions(); limits(); pcs(); if (!cur || cur.kind !== 'add') sheet(); }
+function render() { status(); agenda(); approval(); services(); sessions(); limits(); pcs(); weather(); if (!cur || cur.kind !== 'add') sheet(); }
 
 /* ---------- server connection ---------- */
 async function api(method, path, body) {
@@ -697,11 +916,13 @@ function apply(s) {
     if (TEXTRA.length && !TEXTRA.includes(tcol4)) tcol4 = TEXTRA[0];
     $('ttitle').textContent = b.name || 'Tarefas';
   }
+  WX = s.weather || null;
+  SERVICES = (s.services || []).map(x => Object.assign({}, x, { at: T(x.at), since: x.since ? T(x.since) : 0 }));
   ERRS = s.errors || [];
   $('sample').textContent = ERRS.length ? ERRS.join(' · ') : '';
   $('sample').hidden = !ERRS.length;
   const ek = ERRS.join('|'); if (ek && ek !== errKey) toast(ERRS[0]); errKey = ek;
-  render(); deckMeet();
+  render(); deckMeet(); notify();
   const dk = JSON.stringify(tiles); if (dk !== deckKey) { deckKey = dk; renderDeck(); }
   const bk = JSON.stringify(b); if (bk !== boardKey) { boardKey = bk; renderTrello(); if (cur && cur.kind === 'tcard') sheet(); }
 }
@@ -735,7 +956,7 @@ async function connect() {
 /* ---------- live behaviour ---------- */
 if (!DEMO) {                                                  // start empty: the server fills everything
   EVENTS = []; APPROVALS = []; SESSIONS = []; LIMITS = []; PCS = []; ACC = []; BUILTIN = []; CUSTOM = []; TCARDS = []; FILTERS = []; LBL = {};
-  MEET = { on: false, leaveAt: 0 }; $('sample').hidden = true;
+  MEET = { on: false, leaveAt: 0 }; $('sample').hidden = true; SERVICES = []; WX = null;
 }
 /* ---------- keep the screen on while the panel is visible (Screen Wake Lock; iOS 16.4+) ---------- */
 let wake = null;
@@ -748,7 +969,7 @@ document.addEventListener('pointerdown', keepAwake, { passive: true });   // som
 keepAwake();
 render(); clock(); renderDeck(); deckMeet(); renderTrello();
 { const k = PAGE_IDS.indexOf(location.hash.slice(1)); if (k > 0) goPage(k, false); } syncDots();
-setInterval(clock, 1000);
+setInterval(() => { clock(); remind(); nightTick(); }, 1000);
 setInterval(() => {                                           // approval countdowns
   if (!APPROVALS.length) return;
   APPROVALS.forEach(a => { a.left = a.exp ? Math.max(0, Math.round((a.exp - Date.now()) / 1000)) : a.left - 1; });

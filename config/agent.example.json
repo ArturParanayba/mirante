@@ -3,6 +3,7 @@
   "token": "mir_... (de: mirante server add-agent)",
   "proxy": "socks5://localhost:1055",
   "approvalTimeoutSec": 540,
+  "ci": ["voce/api-pagamentos", "voce/site"],
   "disks": [
     { "name": "Interno", "path": "/System/Volumes/Data" },
     { "name": "Externo", "path": "/Volumes/Externo" }
@@ -18,7 +19,7 @@
     { "id": "voldown", "tab": "media", "label": "Volume −", "icon": "volume-1", "color": "#2dd4bf", "kind": "media", "media": "voldown" },
     { "id": "mute", "tab": "media", "label": "Mudo", "icon": "volume-x", "color": "#f5b83d", "kind": "media", "media": "mute", "toggle": "mute" },
     { "id": "lock", "tab": "sys", "label": "Bloquear", "icon": "lock", "color": "#f87171", "kind": "keys", "keys": "ctrl+cmd+q" },
-    { "id": "shot", "tab": "sys", "label": "Print de área", "icon": "scissors", "color": "#f472b6", "kind": "keys", "keys": "cmd+shift+4" },
+    { "id": "shot", "tab": "sys", "label": "Print de área", "icon": "scissors", "color": "#f472b6", "kind": "app", "app": "Screenshot", "detail": "abre a Captura de Tela" },
     { "id": "sleepdisplay", "tab": "sys", "label": "Apagar tela", "icon": "monitor-off", "color": "#94a3b8", "kind": "cmd", "argv": ["/usr/bin/pmset", "displaysleepnow"], "detail": "pmset displaysleepnow" },
     { "id": "proj-mirante", "tab": "proj", "label": "mirante", "icon": "folder-code", "color": "#a78bfa", "kind": "cmd", "argv": ["/usr/bin/open", "-a", "Visual Studio Code", "/Users/voce/code/mirante"], "detail": "Abre o projeto no VS Code" }
   ]

@@ -26,6 +26,8 @@ type Config struct {
 	Agents             []AgentCfg    `json:"agents"`
 	Calendars          []CalendarCfg `json:"calendars"`
 	Trello             *TrelloCfg    `json:"trello,omitempty"`
+	Weather            *WeatherCfg   `json:"weather,omitempty"`
+	Checks             []CheckCfg    `json:"checks,omitempty"`
 }
 
 type AgentCfg struct {

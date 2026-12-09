@@ -21,18 +21,19 @@ import (
 const Version = "0.1.0"
 
 type Agent struct {
-	cfg     *Config
-	http    *http.Client
-	poll    *http.Client
-	met     *metrics
-	claude  *claudeReader
-	meet    meetingWatch
-	mu      sync.Mutex
-	limits  map[string][]model.Limit
-	codex   []model.Session
-	codexAt time.Time
-	apps    []string
-	appsAt  time.Time
+	cfg      *Config
+	http     *http.Client
+	poll     *http.Client
+	met      *metrics
+	claude   *claudeReader
+	meet     meetingWatch
+	mu       sync.Mutex
+	limits   map[string][]model.Limit
+	codex    []model.Session
+	codexAt  time.Time
+	apps     []string
+	appsAt   time.Time
+	services []model.Service
 }
 
 func Run(ctx context.Context) error {
@@ -57,6 +58,7 @@ func Run(ctx context.Context) error {
 		})
 	}
 	go a.commands(ctx)
+	go a.servicesLoop(ctx)
 	t := time.NewTicker(2 * time.Second)
 	defer t.Stop()
 	fails := 0
@@ -115,6 +117,7 @@ func (a *Agent) report(ctx context.Context) model.Report {
 	for _, l := range a.limits {
 		r.Limits = append(r.Limits, l...)
 	}
+	r.Services = a.services
 	a.mu.Unlock()
 	if runtime.GOOS == "darwin" {
 		r.Meeting = a.meet.read(ctx)
@@ -182,7 +185,7 @@ func (a *Agent) exec(ctx context.Context, c model.Command) {
 	case "custom":
 		msg, err = runCustom(ctx, c.Kind, c.Value)
 	case "open":
-		if model.ValidMeetingURL(c.Value) || strings.HasPrefix(c.Value, "https://trello.com/") {
+		if model.ValidMeetingURL(c.Value) || strings.HasPrefix(c.Value, "https://trello.com/") || strings.HasPrefix(c.Value, "https://github.com/") {
 			msg, err = "Abrindo no "+hostName(), openURL(ctx, c.Value)
 		} else {
 			err = errors.New("endereço recusado")

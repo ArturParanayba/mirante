@@ -32,6 +32,13 @@ Trello: crie uma chave em trello.com/power-ups/admin (um Power-Up novo → API k
 ao lado da chave e rode `mirante server trello key` para colar os dois. O quadro e as colunas ficam em `trello`, no
 `server.json` (veja `config/server.example.json`). O servidor escuta só em `127.0.0.1` ou num IP do Tailscale; ele recusa `0.0.0.0`.
 
+Clima: `mirante server weather "Sua cidade"` procura a cidade no Open-Meteo (sem chave) e guarda a latitude e a
+longitude; a previsão aparece embaixo da data.
+
+Sites vigiados: `mirante server check add NOME https://endereço [texto]` faz o servidor abrir o endereço a cada
+minuto. Fica verde enquanto responde sem erro (e mostra o texto, quando você passa um, como `'"status":"ok"'` de um
+health check); uma falha deixa amarelo, duas seguidas, vermelho. `check ls` lista e `check rm NOME` remove.
+
 Publique na sua rede Tailscale, com HTTPS (precisa de "HTTPS Certificates" ligado no painel do Tailscale):
 
 ```sh
@@ -56,8 +63,13 @@ token do computador. No Mac com o Tailscale em modo userspace, use `"proxy": "so
 - Mac: `deploy/com.mirante.agent.plist` em `~/Library/LaunchAgents/`, depois
   `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.mirante.agent.plist`.
 
+Serviços: o coletor resume os containers do Docker quando ele está instalado (desligue com `"docker": false`) e
+mostra a última execução do GitHub Actions dos repositórios em `"ci": ["dono/repositório"]`, usando o `gh` já
+autenticado no computador.
+
 No Mac, o deck e os controles de reunião pedem duas permissões em Ajustes do Sistema → Privacidade e Segurança:
-**Acessibilidade** (atalhos de teclado e Zoom) e **Automação → Google Chrome** (Meet). Para ler o estado do
+**Acessibilidade** (atalhos de teclado e Zoom; adicione `~/.local/bin/mirante` e adicione de novo a cada versão
+nova, porque o macOS amarra a permissão ao executável) e **Automação → Google Chrome** (Meet). Para ler o estado do
 microfone no Meet, ligue no Chrome: Visualizar → Desenvolvedor → Permitir JavaScript de Eventos da Apple.
 
 ## 4. Parear o iPad

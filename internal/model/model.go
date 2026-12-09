@@ -113,6 +113,27 @@ type Report struct {
 	Meeting  *Meeting  `json:"meeting"`
 	Deck     []Button  `json:"deck"`
 	Apps     []string  `json:"apps"`
+	Services []Service `json:"services,omitempty"`
+}
+
+// Service is one thing worth a green or red dot: a group of Docker containers, a repository's last CI run or a
+// site the server checks.
+type Service struct {
+	ID     string        `json:"id"`
+	Kind   string        `json:"kind"` // docker | ci | http
+	Name   string        `json:"name"`
+	State  string        `json:"state"` // ok | warn | fail | run | off
+	Detail string        `json:"detail"`
+	URL    string        `json:"url,omitempty"`
+	At     int64         `json:"at"`              // when it was read (ms)
+	Since  int64         `json:"since,omitempty"` // when the state last changed or the run started (ms)
+	Items  []ServiceItem `json:"items,omitempty"`
+}
+
+type ServiceItem struct {
+	Name   string `json:"name"`
+	State  string `json:"state"`
+	Detail string `json:"detail"`
 }
 
 // ApprovalRequest is what the hook sends; the server answers once the iPad decides.

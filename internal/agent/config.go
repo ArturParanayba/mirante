@@ -21,6 +21,8 @@ type Config struct {
 	CodexLimits        *bool       `json:"codexLimits,omitempty"`
 	ApprovalTimeoutSec int         `json:"approvalTimeoutSec,omitempty"`
 	Deck               []ButtonCfg `json:"deck,omitempty"`
+	Docker             *bool       `json:"docker,omitempty"` // report containers; on when Docker is installed
+	CI                 []string    `json:"ci,omitempty"`     // "dono/repositório" whose last GitHub Actions run is shown (needs gh)
 }
 
 type DiskCfg struct {

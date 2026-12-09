@@ -62,11 +62,13 @@ type Hub struct {
 	dirty     chan struct{}
 	trelloNow chan struct{}
 	saveAt    time.Time
+	weather   *Weather
+	checks    map[string]*checkState
 }
 
 func NewHub(cfg *Config) *Hub {
 	h := &Hub{cfg: cfg, stored: loadStored(), machines: map[string]*machine{}, approvals: map[string]*pending{},
-		calErr: map[string]string{}, subs: map[chan []byte]struct{}{}, dirty: make(chan struct{}, 1), trelloNow: make(chan struct{}, 1)}
+		calErr: map[string]string{}, checks: map[string]*checkState{}, subs: map[chan []byte]struct{}{}, dirty: make(chan struct{}, 1), trelloNow: make(chan struct{}, 1)}
 	for _, a := range cfg.Agents {
 		h.machines[a.ID] = &machine{cfg: a, wake: make(chan struct{}, 1)}
 	}
@@ -358,6 +360,14 @@ type Snapshot struct {
 	Apps      []string        `json:"apps"`
 	Board     *Board          `json:"board"`
 	Errors    []string        `json:"errors"`
+	Weather   *Weather        `json:"weather"`
+	Services  []ServiceView   `json:"services"`
+}
+
+type ServiceView struct {
+	model.Service
+	Key string `json:"key"` // unique: machine:id for an agent's, the id for the server's
+	PC  string `json:"pc,omitempty"`
 }
 
 type CalendarView struct {
@@ -375,7 +385,7 @@ func (h *Hub) snapshot() Snapshot {
 	defer h.mu.Unlock()
 	now := time.Now()
 	s := Snapshot{Now: now.UnixMilli(), Sessions: []model.Session{}, Approvals: []ApprovalView{}, Limits: []LimitView{},
-		Events: h.events, Deck: []DeckView{}, Apps: []string{}, Board: h.board, Errors: []string{}}
+		Events: h.events, Deck: []DeckView{}, Apps: []string{}, Board: h.board, Errors: []string{}, Weather: h.weather, Services: []ServiceView{}}
 	if s.Events == nil {
 		s.Events = []Event{}
 	}
@@ -418,11 +428,19 @@ func (h *Hub) snapshot() Snapshot {
 		for _, b := range m.rep.Deck {
 			s.Deck = append(s.Deck, DeckView{Button: b, Machine: a.ID, PC: a.Name})
 		}
+		for _, sv := range m.rep.Services {
+			s.Services = append(s.Services, ServiceView{Service: sv, Key: a.ID + ":" + sv.ID, PC: a.Name})
+		}
 		for _, ap := range m.rep.Apps {
 			if !appSeen[ap] {
 				appSeen[ap] = true
 				s.Apps = append(s.Apps, ap)
 			}
+		}
+	}
+	for _, c := range h.cfg.Checks {
+		if st := h.checks[c.Name]; st != nil {
+			s.Services = append(s.Services, ServiceView{Service: st.svc, Key: st.svc.ID})
 		}
 	}
 	for _, c := range h.stored.Custom {

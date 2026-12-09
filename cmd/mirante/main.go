@@ -22,6 +22,9 @@ const usage = `Mirante %s
   mirante server calendar rm NOME         remove uma agenda
   mirante server calendar ls              lista as agendas (sem os endereços)
   mirante server trello key               guarda a chave e o token do Trello (pede os dois)
+  mirante server weather CIDADE           mostra o clima dessa cidade no relógio
+  mirante server check add NOME URL [TEXTO]  vigia um site (verde enquanto responde e mostra TEXTO)
+  mirante server check rm NOME | ls       remove ou lista os sites vigiados
   mirante pair                      gera um código para parear o iPad (vale 10 min, uma vez)
   mirante agent                     roda o coletor deste computador
   mirante hook claude|codex         hook PermissionRequest (lê o pedido na entrada padrão)
@@ -56,6 +59,18 @@ func main() {
 		err = server.ListCalendars()
 	case len(a) == 3 && a[0] == "server" && a[1] == "trello" && a[2] == "key":
 		err = server.SetTrelloKey()
+	case len(a) == 3 && a[0] == "server" && a[1] == "weather":
+		err = server.SetWeather(a[2])
+	case (len(a) == 5 || len(a) == 6) && a[0] == "server" && a[1] == "check" && a[2] == "add":
+		expect := ""
+		if len(a) == 6 {
+			expect = a[5]
+		}
+		err = server.AddCheck(a[3], a[4], expect)
+	case len(a) == 4 && a[0] == "server" && a[1] == "check" && a[2] == "rm":
+		err = server.RemoveCheck(a[3])
+	case len(a) == 3 && a[0] == "server" && a[1] == "check" && a[2] == "ls":
+		err = server.ListChecks()
 	case len(a) == 1 && a[0] == "pair":
 		var code string
 		if code, err = server.NewPairCode(); err == nil {

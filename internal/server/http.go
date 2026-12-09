@@ -41,6 +41,8 @@ func Run(ctx context.Context) error {
 	go h.broadcast(ctx)
 	go h.calendars(ctx)
 	go h.trelloLoop(ctx)
+	go h.weatherLoop(ctx)
+	go h.checksLoop(ctx)
 
 	mux := http.NewServeMux()
 	static, _ := fs.Sub(web.FS, ".")
@@ -58,6 +60,7 @@ func Run(ctx context.Context) error {
 	mux.HandleFunc("POST /api/meeting/{action}", s.device(s.meeting))
 	mux.HandleFunc("POST /api/cards/{id}/move", s.device(s.move))
 	mux.HandleFunc("POST /api/cards/{id}/open", s.device(s.openCard))
+	mux.HandleFunc("POST /api/services/open", s.device(s.openService))
 
 	mux.HandleFunc("POST /agent/v1/report", s.agent(s.report))
 	mux.HandleFunc("GET /agent/v1/commands", s.agent(s.commands))
@@ -464,6 +467,29 @@ func (s *srv) openCard(w http.ResponseWriter, r *http.Request) {
 	u := s.h.cardURL(r.PathValue("id"))
 	if !strings.HasPrefix(u, "https://trello.com/") || !model.ValidURL(u) {
 		fail(w, 404, "cartão não encontrado")
+		return
+	}
+	if id := s.linksMachine(); id == "" || !s.h.enqueue(id, model.Command{Type: "open", Value: u}) {
+		fail(w, 503, "nenhum computador disponível")
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// openService opens a CI run on the computer. The address comes from what the agent reported, never from the iPad.
+func (s *srv) openService(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Key string }
+	if !readJSON(w, r, 4096, &in) {
+		return
+	}
+	u := ""
+	for _, sv := range s.h.snapshot().Services {
+		if sv.Key == in.Key {
+			u = sv.URL
+		}
+	}
+	if !strings.HasPrefix(u, "https://github.com/") || !model.ValidURL(u) {
+		fail(w, 404, "esse serviço não tem endereço para abrir no computador")
 		return
 	}
 	if id := s.linksMachine(); id == "" || !s.h.enqueue(id, model.Command{Type: "open", Value: u}) {
