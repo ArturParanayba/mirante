@@ -165,7 +165,7 @@ function agenda() {
     $('next').innerHTML = `<div class="lbl">PRÓXIMA · em ${dur(nxt.s - now)}<span class="more">›</span></div><h3>${esc(nxt.n)}</h3><p>${hm(nxt.s)}–${hm(nxt.e)} · ${esc(place(nxt))}</p>` + (nxt.s - now < 10 * MIN ? joinBtn(nxt) : '');
   }
   nx.dataset.ev = show ? show.id : '';
-  if (!show) nx.innerHTML = ACC.length ? '<div class="lbl">AGENDA</div><h3>Nada nos próximos dias</h3>' : '<div class="lbl">AGENDA</div><h3>Agenda não configurada</h3><p>Coloque o endereço iCal de cada agenda em calendars, no server.json.</p>';
+  if (!show) nx.innerHTML = ACC.length ? '<div class="lbl">AGENDA</div><h3>Nada nos próximos dias</h3>' : '<div class="lbl">AGENDA</div><h3>Agenda não configurada</h3><p>No servidor: mirante server calendar add NOME "#cor"</p>';
   }
   $('agenda').innerHTML = evRows(EVENTS.filter(e => +e.e > now && e.s - now < 3 * D));
   $('legend').innerHTML = ACC.map(a => `<span><i class="dot" style="background:${a.c}"></i>${a.id}</span>`).join('');
@@ -249,10 +249,29 @@ function openSheet(kind, arg) { cur = { kind, arg }; $('modal').classList.add('o
 function closeSheet() { cur = null; $('modal').classList.remove('open'); }
 function sheet() {
   if (!cur) return;
-  const el = $('sheet'), top = el.scrollTop, B = { event: evSheet, week: weekSheet, approval: apSheet, session: ssSheet, limit: limSheet, pc: pcSheet, tile: tileSheet, add: addSheet, meet: meetSheet, tcard: tcSheet }[cur.kind];
+  const el = $('sheet'), top = el.scrollTop, B = { event: evSheet, week: weekSheet, approval: apSheet, session: ssSheet, limit: limSheet, pc: pcSheet, tile: tileSheet, add: addSheet, meet: meetSheet, tcard: tcSheet, info: infoSheet }[cur.kind];
   const out = B(cur.arg); if (!out) { closeSheet(); return; }
   el.innerHTML = `<button class="x" data-close aria-label="Fechar">×</button>` + out.html;
   out.after && out.after(); el.scrollTop = top;
+}
+function infoSheet() {
+  const ex = (used, gone, t, txt, c) => {
+    const L = { who: 'claude', used, win: 100, reset: 100 - gone };
+    return `<div><div class="g">${ring(L)}<div class="pv num">${used}<span>%</span></div></div><b style="color:${c}">${t}</b><p>${txt}</p></div>`;
+  };
+  return { html: `<div class="who">Ajuda</div><h3>Como ler os limites</h3>
+    <p class="lead">Cada anel tem dois arcos que começam juntos no topo e andam no sentido do relógio.</p>
+    <ol class="steps">
+      <li><b>Arco grosso colorido</b>: quanto você já usou do limite. O número no meio é esse valor.</li>
+      <li><b>Arco fino cinza, por dentro</b>: quanto da janela de tempo já passou até o próximo reset.</li>
+      <li><b>Compare os dois.</b> Se o colorido é menor que o cinza, você gasta mais devagar que o tempo passa e vai sobrar. Se é maior, nesse ritmo o limite acaba antes do reset.</li>
+    </ol>
+    <div class="howto" style="margin-top:14px">
+      ${ex(30, 75, 'Sobra bastante', 'Usou 30% com 75% do tempo já passado.', 'var(--green)')}
+      ${ex(50, 55, 'No ritmo', 'Uso e tempo andando juntos: termina perto do fim.', 'var(--mute)')}
+      ${ex(70, 40, 'Vai esgotar', 'Usou 70% com só 40% do tempo: acaba antes do reset.', 'var(--red)')}
+    </div>
+    <p class="note">As janelas: <b>5 horas</b> começa na primeira mensagem e zera 5 h depois; <b>semanal</b> zera no dia e hora mostrados embaixo do anel. Toque num anel para ver o gráfico com a projeção do seu ritmo.</p>` };
 }
 function evSheet(i) {
   const e = EVENTS.find(x => x.id === i), now = Date.now(); if (!e) return null;
@@ -584,7 +603,7 @@ window.addEventListener('hashchange', () => goPage(Math.max(0, PAGE_IDS.indexOf(
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-dec],[data-close],[data-ss],[data-ap],[data-lim],[data-pc],[data-ev],[data-tile],[data-tab],[data-add],[data-del],[data-fire],[data-go],[data-meet],[data-tc],[data-mv],[data-tv],[data-tf],[data-otr],#agHead,#approval.ap');
+  const t = e.target.closest('[data-info],[data-dec],[data-close],[data-ss],[data-ap],[data-lim],[data-pc],[data-ev],[data-tile],[data-tab],[data-add],[data-del],[data-fire],[data-go],[data-meet],[data-tc],[data-mv],[data-tv],[data-tf],[data-otr],#agHead,#approval.ap');
   if (!t) { if (e.target.id === 'modal') closeSheet(); return; }
   if (t.dataset.dec !== undefined) { e.stopPropagation(); decide(t.dataset.dec === '1', +(t.dataset.i || 0)); return; }
   if (t.dataset.close !== undefined) return closeSheet();
@@ -603,6 +622,7 @@ document.addEventListener('click', e => {
   if (t.dataset.otr) return DEMO ? toast('Abrindo o cartão no Chrome do Mac mini') : send('POST', `api/cards/${encodeURIComponent(t.dataset.otr)}/open`, {}, 'Abrindo o cartão no computador');
   if (t.dataset.ss) return openSheet('session', t.dataset.ss);
   if (t.dataset.ap) return openSheet('approval', +t.dataset.ap);
+  if (t.dataset.info) return openSheet('info');
   if (t.dataset.lim) return openSheet('limit', t.dataset.lim);
   if (t.dataset.pc) return openSheet('pc', +t.dataset.pc);
   if (t.dataset.ev) return openSheet('event', t.dataset.ev);

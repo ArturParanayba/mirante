@@ -143,7 +143,13 @@ func osa(ctx context.Context, script string) error {
 func osaOut(ctx context.Context, script string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "/usr/bin/osascript", "-e", script).Output()
+	var stderr strings.Builder
+	cmd := exec.CommandContext(ctx, "/usr/bin/osascript", "-e", script)
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil && stderr.Len() > 0 {
+		err = errors.New(strings.TrimSpace(stderr.String()))
+	}
 	return strings.TrimSpace(string(out)), err
 }
 

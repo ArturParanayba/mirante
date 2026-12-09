@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -21,6 +22,7 @@ type meetingWatch struct {
 	savedIn int
 	readAt  time.Time
 	cached  *model.Meeting
+	lastErr string
 }
 
 const meetJS = `(function(){var q=function(s){return document.querySelector(s)};` +
@@ -62,11 +64,11 @@ const findMeet = `if application "Google Chrome" is running then
 				set ti to ti + 1
 				set u to URL of t
 				if u starts with "https://meet.google.com/" and (count of u) ≥ 36 then
-					set st to "?,?,?"
+					set js to "?,?,?"
 					try
-						set st to execute t javascript %s
+						set js to execute t javascript %s
 					end try
-					return (wi as text) & "	" & (ti as text) & "	" & u & "	" & (title of t) & "	" & st
+					return (wi as text) & "	" & (ti as text) & "	" & u & "	" & (title of t) & "	" & js
 				end if
 			end repeat
 		end repeat
@@ -98,6 +100,13 @@ func (m *meetingWatch) read(ctx context.Context) *model.Meeting {
 		return nil
 	}
 	out, err := osaOut(ctx, fmt.Sprintf(findMeet, asText(meetJS)))
+	if err != nil && err.Error() != m.lastErr { // log each new failure once (a missing permission shows up here)
+		log.Printf("reunião: %v", err)
+	}
+	m.lastErr = ""
+	if err != nil {
+		m.lastErr = err.Error()
+	}
 	f := strings.Split(out, "\t")
 	if err != nil || len(f) < 5 {
 		m.cur, m.key, m.cached = nil, "", nil

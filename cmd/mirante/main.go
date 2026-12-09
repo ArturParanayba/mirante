@@ -18,6 +18,9 @@ const usage = `Mirante %s
   mirante server                    roda o servidor (painel do iPad)
   mirante server init               cria ~/.config/mirante/server.json
   mirante server add-agent ID NOME  registra um computador e mostra o token dele
+  mirante server calendar add NOME #COR   adiciona uma agenda (pede o endereço iCal secreto)
+  mirante server calendar rm NOME         remove uma agenda
+  mirante server calendar ls              lista as agendas (sem os endereços)
   mirante pair                      gera um código para parear o iPad (vale 10 min, uma vez)
   mirante agent                     roda o coletor deste computador
   mirante hook claude|codex         hook PermissionRequest (lê o pedido na entrada padrão)
@@ -44,6 +47,12 @@ func main() {
 		err = server.Init()
 	case len(a) == 4 && a[0] == "server" && a[1] == "add-agent":
 		err = server.AddAgent(a[2], a[3])
+	case len(a) == 5 && a[0] == "server" && a[1] == "calendar" && a[2] == "add":
+		err = server.AddCalendar(a[3], a[4])
+	case len(a) == 4 && a[0] == "server" && a[1] == "calendar" && a[2] == "rm":
+		err = server.RemoveCalendar(a[3])
+	case len(a) == 3 && a[0] == "server" && a[1] == "calendar" && a[2] == "ls":
+		err = server.ListCalendars()
 	case len(a) == 1 && a[0] == "pair":
 		var code string
 		if code, err = server.NewPairCode(); err == nil {

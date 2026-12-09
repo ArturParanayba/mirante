@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bufio"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base32"
@@ -8,8 +9,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -187,5 +190,82 @@ func AddAgent(id, name string) error {
 		return err
 	}
 	fmt.Printf("Computador %q registrado. Token (aparece só agora; coloque no agent.json desse computador):\n%s\n", id, tok)
+	return nil
+}
+
+// AddCalendar asks for the calendar's secret iCal address on standard input, so it never goes on the command line
+// (and from there into the shell history or the process list).
+func AddCalendar(name, color string) error {
+	c, err := LoadConfig()
+	if err != nil {
+		return err
+	}
+	if name == "" {
+		return errors.New("dê um nome à agenda")
+	}
+	if !regexp.MustCompile(`^#[0-9a-fA-F]{6}$`).MatchString(color) {
+		return errors.New("cor no formato #rrggbb, por exemplo #60a5fa")
+	}
+	fmt.Fprint(os.Stderr, "Cole o endereço secreto no formato iCal e tecle Enter: ")
+	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+	if err != nil && line == "" {
+		return errors.New("nenhum endereço lido")
+	}
+	raw := strings.TrimSpace(line)
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || strings.ContainsAny(raw, " \t") {
+		return errors.New("o endereço precisa começar com https:// (no Google: Configurações → a agenda → Integrar agenda → Endereço secreto no formato iCal)")
+	}
+	found := false
+	for i := range c.Calendars {
+		if c.Calendars[i].Name == name {
+			c.Calendars[i].Color, c.Calendars[i].URL, found = color, raw, true
+		}
+	}
+	if !found {
+		c.Calendars = append(c.Calendars, CalendarCfg{Name: name, Color: color, URL: raw})
+	}
+	if err := SaveConfig(c); err != nil {
+		return err
+	}
+	fmt.Printf("Agenda %q salva (%d no total). Reinicie o servidor para carregar: systemctl --user restart mirante-server\n", name, len(c.Calendars))
+	return nil
+}
+
+// RemoveCalendar drops a calendar by name.
+func RemoveCalendar(name string) error {
+	c, err := LoadConfig()
+	if err != nil {
+		return err
+	}
+	out := c.Calendars[:0]
+	for _, k := range c.Calendars {
+		if k.Name != name {
+			out = append(out, k)
+		}
+	}
+	if len(out) == len(c.Calendars) {
+		return fmt.Errorf("não há agenda chamada %q", name)
+	}
+	c.Calendars = out
+	if err := SaveConfig(c); err != nil {
+		return err
+	}
+	fmt.Printf("Agenda %q removida. Reinicie o servidor: systemctl --user restart mirante-server\n", name)
+	return nil
+}
+
+// ListCalendars shows names and colors, never the addresses.
+func ListCalendars() error {
+	c, err := LoadConfig()
+	if err != nil {
+		return err
+	}
+	if len(c.Calendars) == 0 {
+		fmt.Println("Nenhuma agenda configurada.")
+	}
+	for _, k := range c.Calendars {
+		fmt.Printf("%s  %s\n", k.Color, k.Name)
+	}
 	return nil
 }
