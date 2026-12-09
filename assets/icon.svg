@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Mirante</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#211923"/>
+      <stop offset="1" stop-color="#06080b"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="512" cy="600" r="430" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e07a55" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#e07a55" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="arc" x1="242" y1="610" x2="700" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#c8553d"/>
+      <stop offset=".55" stop-color="#e07a55"/>
+      <stop offset="1" stop-color="#f6b26b"/>
+    </linearGradient>
+    <clipPath id="sky"><rect x="0" y="0" width="1024" height="610"/></clipPath>
+  </defs>
+  <rect id="base" width="1024" height="1024" rx="230" fill="url(#bg)"/>
+  <rect width="1024" height="1024" rx="230" fill="url(#glow)"/>
+  <g clip-path="url(#sky)" fill="none" stroke-width="86">
+    <path d="M242 610A270 270 0 0 1 782 610" stroke="#ffffff" stroke-opacity=".10"/>
+    <path d="M242 650V610A270 270 0 0 1 670.7 391.6" stroke="url(#arc)" stroke-linecap="round"/>
+  </g>
+  <line x1="580.6" y1="398.9" x2="610.3" y2="307.6" stroke="#eef0f3" stroke-width="26" stroke-linecap="round"/>
+  <line x1="150" y1="610" x2="874" y2="610" stroke="#eef0f3" stroke-width="30" stroke-linecap="round"/>
+  <line x1="330" y1="692" x2="694" y2="692" stroke="#e07a55" stroke-opacity=".55" stroke-width="24" stroke-linecap="round"/>
+  <line x1="424" y1="764" x2="600" y2="764" stroke="#e07a55" stroke-opacity=".28" stroke-width="20" stroke-linecap="round"/>
+</svg>

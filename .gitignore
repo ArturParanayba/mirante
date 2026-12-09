@@ -1,0 +1,27 @@
+# Configuração local e segredos: nunca vão para o repositório
+config.json
+config.local.*
+*.local.json
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+
+# Build e binários
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+coverage.*
+
+# Sistema e editores
+.DS_Store
+.idea/
+.vscode/
+*.swp
