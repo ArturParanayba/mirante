@@ -59,6 +59,7 @@ type Session struct {
 	CtxUsed   int64     `json:"ctxUsed"`
 	CtxMax    int64     `json:"ctxMax"`
 	LastMsg   string    `json:"lastMsg,omitempty"`
+	Where     string    `json:"where,omitempty"` // terminal | vscode | claude | chatgpt: the app the session runs in
 	Tools     []ToolUse `json:"tools,omitempty"`
 }
 

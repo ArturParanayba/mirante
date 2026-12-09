@@ -61,6 +61,7 @@ func Run(ctx context.Context) error {
 	mux.HandleFunc("POST /api/cards/{id}/move", s.device(s.move))
 	mux.HandleFunc("POST /api/cards/{id}/open", s.device(s.openCard))
 	mux.HandleFunc("POST /api/services/open", s.device(s.openService))
+	mux.HandleFunc("POST /api/sessions/focus", s.device(s.focusSession))
 
 	mux.HandleFunc("POST /agent/v1/report", s.agent(s.report))
 	mux.HandleFunc("GET /agent/v1/commands", s.agent(s.commands))
@@ -494,6 +495,38 @@ func (s *srv) openService(w http.ResponseWriter, r *http.Request) {
 	}
 	if id := s.linksMachine(); id == "" || !s.h.enqueue(id, model.Command{Type: "open", Value: u}) {
 		fail(w, 503, "nenhum computador disponível")
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// focusSession asks the computer running a session to bring its window forward. Only a session the computer itself
+// reported can be named.
+func (s *srv) focusSession(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Session string }
+	if !readJSON(w, r, 4096, &in) {
+		return
+	}
+	target, tool := "", ""
+	s.h.mu.Lock()
+	for _, a := range s.h.cfg.Agents {
+		m := s.h.machines[a.ID]
+		if time.Since(m.seen) > 15*time.Second {
+			continue
+		}
+		for _, ss := range m.rep.Sessions {
+			if ss.ID == in.Session && in.Session != "" {
+				target, tool = a.ID, ss.Tool
+			}
+		}
+	}
+	s.h.mu.Unlock()
+	if target == "" {
+		fail(w, 404, "essa sessão não está aberta em nenhum computador")
+		return
+	}
+	if !s.h.enqueue(target, model.Command{Type: "focus", Kind: tool, Value: in.Session}) {
+		fail(w, 503, "o computador não está conectado")
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})

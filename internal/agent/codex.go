@@ -38,17 +38,17 @@ func codexSessions(ctx context.Context, now time.Time) []model.Session {
 	since := now.Add(-12 * time.Hour).UnixMilli()
 	q := fmt.Sprintf(`select id, cwd, coalesce(name,'') name, title, tokens_used, coalesce(git_branch,'') branch, coalesce(model,'') model,
 		coalesce(reasoning_effort,'') effort, coalesce(updated_at_ms, updated_at*1000) upd, coalesce(created_at_ms, created_at*1000) crt,
-		coalesce(originator,'') orig from threads where archived=0 and coalesce(updated_at_ms, updated_at*1000) > %d
+		coalesce(originator,'') orig, coalesce(source,'') src from threads where archived=0 and coalesce(updated_at_ms, updated_at*1000) > %d
 		order by upd desc limit 10`, since)
 	out, err := exec.CommandContext(ctx, "sqlite3", "-readonly", "-json", "file:"+db+"?mode=ro", q).Output()
 	if err != nil {
 		return nil
 	}
 	var rows []struct {
-		ID, Cwd, Name, Title, Branch, Model, Effort, Orig string
-		Tokens                                            int64 `json:"tokens_used"`
-		Upd                                               int64
-		Crt                                               int64
+		ID, Cwd, Name, Title, Branch, Model, Effort, Orig, Src string
+		Tokens                                                 int64 `json:"tokens_used"`
+		Upd                                                    int64
+		Crt                                                    int64
 	}
 	if len(strings.TrimSpace(string(out))) == 0 || json.Unmarshal(out, &rows) != nil {
 		return nil
@@ -71,7 +71,7 @@ func codexSessions(ctx context.Context, now time.Time) []model.Session {
 			m += " · " + r.Effort
 		}
 		list = append(list, model.Session{ID: r.ID, Tool: "codex", Cwd: r.Cwd, Project: filepath.Base(r.Cwd), Title: clip(title, 120),
-			Branch: r.Branch, Model: m, Status: st, StartedAt: r.Crt, LastAt: r.Upd, Tokens: r.Tokens})
+			Branch: r.Branch, Model: m, Status: st, StartedAt: r.Crt, LastAt: r.Upd, Tokens: r.Tokens, Where: codexWhere(r.Orig, r.Src)})
 	}
 	return list
 }

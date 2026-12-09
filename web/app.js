@@ -62,7 +62,7 @@ let SESSIONS = [
   { tool: 'claude', proj: 'otel-bridge', pc: 'servidor', st: 'idle', since: 2 * H + 5 * MIN, start: 9 * H, model: 'Sonnet 5.5', tok: '300k', ctx: [70, 200], branch: 'main', cwd: '~/code/otel-bridge',
     msg: 'O exportador agora reenvia spans quando o coletor volta. Tudo testado.', tools: [[125, 'Bash', 'go test ./...']] }
 ];
-SESSIONS.forEach(s => { s.id = s.proj; });
+SESSIONS.forEach(s => { s.id = s.proj; s.where = { 'app-receitas': 'vscode', mirante: 'terminal', 'infra-terraform': 'chatgpt', 'dashboard-vendas': 'vscode' }[s.proj] || 'terminal'; });
 let MEET = { on: true, app: 'Google Meet', ev: 0, since: t0 - 12 * MIN, mic: true, cam: true, hand: false, leaveAt: 0 };
 const ST = { wait: ['precisa de você', 'var(--red)'], done: ['terminou · sua vez', 'var(--blue)'], work: ['trabalhando', 'var(--amber)'], idle: ['parada', 'var(--dim)'] };
 let LIMITS = [
@@ -199,11 +199,21 @@ function decide(ok, idx = 0) {
   if (cur && cur.kind === 'approval') { if (APPROVALS.length) cur.arg = 0; else closeSheet(); }
   render();
 }
+const WHERE = { terminal: 'iTerm', vscode: 'VS Code', claude: 'app Claude', chatgpt: 'ChatGPT' };
+const onMac = s => { const m = MACHS.find(x => x.name === s.pc); return DEMO ? s.pc === 'Mac mini' : !!(m && m.os === 'darwin'); };
+const focusBtn = (s, cls = 'btn allow') => onMac(s) ? `<button class="${cls}" data-focus="${esc(s.id)}">Abrir no ${esc(WHERE[s.where] || 'Mac')}</button>` : '';
+function focus(id) {
+  const s = SESSIONS.find(x => x.id === id); if (!s) return;
+  if (DEMO) return toast(`Abrindo ${s.proj} no ${WHERE[s.where] || 'Mac'}`);
+  send('POST', 'api/sessions/focus', { session: id }, '');
+}
 function sessions() {
   const order = { wait: 0, done: 1, work: 2, idle: 3 };
   const list = SESSIONS.slice().sort((a, b) => order[a.st] - order[b.st] || a.since - b.since);
   const c = k => SESSIONS.filter(s => s.st === k).length;
-  $('sum').textContent = `${c('wait') + c('done')} esperando você · ${c('work')} trabalhando · ${c('idle')} paradas`;
+  $('sum').textContent = `${c('wait') + c('done')} esperando você · ${c('work')} trabalhando · ${c('idle')} ${c('idle') === 1 ? 'parada' : 'paradas'}`;
+  const next = list.find(s => (s.st === 'wait' || s.st === 'done') && onMac(s));
+  $('jump').innerHTML = next ? `<button class="jump" data-focus="${esc(next.id)}" aria-label="Abrir ${esc(next.proj)} no Mac">Ir para ${esc(next.proj)}<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg></button>` : '';
   $('sessions').innerHTML = (list.length ? '' : '<div class="idle-ap">Nenhuma sessão aberta</div>') + list.map(s => `<button class="ss tap ${s.st}" data-ss="${esc(s.id)}">
       <i class="dot" style="background:${ST[s.st][1]}"></i>${ICON[s.tool]}
       <span class="p">${esc(s.proj)}<small>${esc(s.pc)} · ${ST[s.st][0]}</small></span>
@@ -318,7 +328,7 @@ function ssSheet(p) {
   const ap = APPROVALS.findIndex(a => a.session === p), ctx = s.ctx[1] ? s.ctx[0] / s.ctx[1] * 100 : 0;
   return { html: `<div class="who">${ICON[s.tool]}${s.tool === 'claude' ? 'Claude Code' : 'Codex'}<span class="chip">${esc(s.pc)}</span></div>
     <h3>${esc(s.proj)}</h3><p class="lead" style="color:${ST[s.st][1]}">${cap(ST[s.st][0])} · última atividade ${s.since < MIN ? 'agora' : 'há ' + dur(s.since)}</p>${s.title && s.title !== s.proj ? `<p class="lead" style="margin-top:-6px">${esc(s.title)}</p>` : ''}
-    ${ap >= 0 ? `<div class="foot" style="margin:0 0 14px"><button class="btn allow" data-ap="${ap}">Ver pedido de autorização</button></div>` : ''}
+    <div class="foot" style="margin:0 0 14px">${ap >= 0 ? `<button class="btn allow" data-ap="${ap}">Ver pedido de autorização</button>` : ''}${focusBtn(s, ap >= 0 ? 'btn ghost' : 'btn allow')}${onMac(s) ? '' : `<small>A sessão roda no ${esc(s.pc)}; trazer a janela só funciona no Mac.</small>`}</div>
     <h5 style="margin-top:0">ÚLTIMA MENSAGEM</h5><div class="msg">${esc(s.msg || '—')}</div>
     <div class="grid2" style="margin-top:14px"><div class="box"><dl class="kv"><dt>Modelo</dt><dd>${esc(s.model)}</dd><dt>Começou</dt><dd>${s.start ? 'há ' + dur(s.start) : '—'}</dd>
       ${s.tok ? `<dt>Tokens da sessão</dt><dd>${esc(s.tok)}</dd>` : ''}<dt>Branch</dt><dd>${esc(s.branch)}</dd><dt>Pasta</dt><dd>${esc(s.cwd)}</dd></dl>
@@ -815,10 +825,11 @@ window.addEventListener('hashchange', () => goPage(Math.max(0, PAGE_IDS.indexOf(
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-set],[data-sv],#svc,[data-svopen],[data-test],[data-nightnow],#wx,[data-info],[data-dec],[data-close],[data-ss],[data-ap],[data-lim],[data-pc],[data-ev],[data-tile],[data-tab],[data-add],[data-del],[data-fire],[data-go],[data-meet],[data-tc],[data-mv],[data-tv],[data-tf],[data-otr],#agHead,#approval.ap');
+  const t = e.target.closest('[data-focus],[data-set],[data-sv],#svc,[data-svopen],[data-test],[data-nightnow],#wx,[data-info],[data-dec],[data-close],[data-ss],[data-ap],[data-lim],[data-pc],[data-ev],[data-tile],[data-tab],[data-add],[data-del],[data-fire],[data-go],[data-meet],[data-tc],[data-mv],[data-tv],[data-tf],[data-otr],#agHead,#approval.ap');
   if (!t) { if (e.target.id === 'modal') closeSheet(); return; }
   if (t.dataset.dec !== undefined) { e.stopPropagation(); decide(t.dataset.dec === '1', +(t.dataset.i || 0)); return; }
   if (t.dataset.close !== undefined) return closeSheet();
+  if (t.dataset.focus) { e.stopPropagation(); closeSheet(); return focus(t.dataset.focus); }
   if (t.dataset.set !== undefined) return openSheet('set');
   if (t.dataset.sv) return openSheet('svc', t.dataset.sv);
   if (t.dataset.svopen) return DEMO ? toast('Abrindo a execução do CI no Mac mini') : send('POST', 'api/services/open', { key: t.dataset.svopen }, 'Abrindo no computador');
@@ -882,7 +893,7 @@ function apply(s) {
     said: a.said || '—', session: a.session, exp: T(a.expiresAt), left: Math.max(0, Math.round((T(a.expiresAt) - now) / 1000)) }));
   SESSIONS = s.sessions.map(x => ({ id: x.id, tool: x.tool, proj: x.project, title: x.title || '', pc: x.machine, st: x.status, since: Math.max(0, now - T(x.lastAt)),
     start: x.startedAt ? Math.max(0, now - T(x.startedAt)) : 0, model: x.model || '—', tok: fmtTok(x.tokens), ctx: [Math.round((x.ctxUsed || 0) / 1000), Math.round((x.ctxMax || 0) / 1000)],
-    branch: x.branch || '—', cwd: x.cwd, msg: x.lastMsg || '', tools: (x.tools || []).map(u => [Math.max(0, Math.round((now - T(u.at)) / MIN)), u.name, u.detail || '']) }));
+    branch: x.branch || '—', cwd: x.cwd, msg: x.lastMsg || '', where: x.where || '', tools: (x.tools || []).map(u => [Math.max(0, Math.round((now - T(u.at)) / MIN)), u.name, u.detail || '']) }));
   LIMITS = s.limits.map(L => {
     const win = L.windowSec * 1000, end = T(L.resetsAt), start = end - win, reset = Math.max(0, end - now);
     const x = { who: L.tool, k: L.label, used: Math.round(L.used), win, reset, plan: L.plan || '', at: T(L.at) };

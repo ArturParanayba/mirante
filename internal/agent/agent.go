@@ -192,6 +192,8 @@ func (a *Agent) exec(ctx context.Context, c model.Command) {
 		}
 	case "meeting":
 		msg, err = a.meet.act(ctx, c.Action)
+	case "focus":
+		msg, err = a.focusSession(ctx, c.Kind, c.Value)
 	default:
 		err = errors.New("comando desconhecido")
 	}

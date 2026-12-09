@@ -50,6 +50,7 @@ type liveSession struct {
 	Status          string `json:"status"`
 	StatusUpdatedAt int64  `json:"statusUpdatedAt"`
 	Name            string `json:"name"`
+	Entrypoint      string `json:"entrypoint"`
 }
 
 func alive(pid int) bool {
@@ -76,7 +77,7 @@ func (c *claudeReader) sessions(now time.Time) []model.Session {
 			continue
 		}
 		s := model.Session{ID: ls.SessionID, Tool: "claude", Cwd: ls.Cwd, Project: filepath.Base(ls.Cwd), Title: ls.Name,
-			StartedAt: ls.StartedAt, LastAt: ls.StatusUpdatedAt, CtxMax: 200000}
+			StartedAt: ls.StartedAt, LastAt: ls.StatusUpdatedAt, CtxMax: 200000, Where: claudeWhere(ls.Entrypoint)}
 		if t := c.read(ls.SessionID); t != nil {
 			i := t.info
 			s.Model, s.Branch, s.LastMsg, s.CtxUsed, s.Tools = prettyModel(i.model), i.branch, i.lastMsg, i.ctx, i.tools
