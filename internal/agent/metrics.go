@@ -20,14 +20,14 @@ import (
 )
 
 type metrics struct {
-	cfg      *Config
-	static   model.Machine
-	lastNet  [2]uint64
-	lastAt   time.Time
-	procs    []model.Proc
-	procsAt  time.Time
-	disks    []model.Disk
-	disksAt  time.Time
+	cfg     *Config
+	static  model.Machine
+	lastNet [2]uint64
+	lastAt  time.Time
+	procs   []model.Proc
+	procsAt time.Time
+	disks   []model.Disk
+	disksAt time.Time
 }
 
 func newMetrics(cfg *Config) *metrics {
@@ -133,7 +133,9 @@ func topProcs(ctx context.Context) []model.Proc {
 		p.CPU = round1(p.CPU)
 		list = append(list, *p)
 	}
-	sort.Slice(list, func(i, j int) bool { return list[i].CPU > list[j].CPU || list[i].CPU == list[j].CPU && list[i].Mem > list[j].Mem })
+	sort.Slice(list, func(i, j int) bool {
+		return list[i].CPU > list[j].CPU || list[i].CPU == list[j].CPU && list[i].Mem > list[j].Mem
+	})
 	if len(list) > 8 {
 		list = list[:8]
 	}

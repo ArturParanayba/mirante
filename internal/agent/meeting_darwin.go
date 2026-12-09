@@ -15,12 +15,12 @@ import (
 // Reading the Meet microphone needs Chrome's "Allow JavaScript from Apple Events" (View → Developer); without it the
 // state is unknown and the keyboard shortcuts are used. Zoom needs the Accessibility permission.
 type meetingWatch struct {
-	cur      *model.Meeting
-	key      string
-	sysIn    bool
-	savedIn  int
-	readAt   time.Time
-	cached   *model.Meeting
+	cur     *model.Meeting
+	key     string
+	sysIn   bool
+	savedIn int
+	readAt  time.Time
+	cached  *model.Meeting
 }
 
 const meetJS = `(function(){var q=function(s){return document.querySelector(s)};` +

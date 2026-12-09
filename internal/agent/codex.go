@@ -46,9 +46,9 @@ func codexSessions(ctx context.Context, now time.Time) []model.Session {
 	}
 	var rows []struct {
 		ID, Cwd, Name, Title, Branch, Model, Effort, Orig string
-		Tokens                                           int64 `json:"tokens_used"`
-		Upd                                              int64
-		Crt                                              int64
+		Tokens                                            int64 `json:"tokens_used"`
+		Upd                                               int64
+		Crt                                               int64
 	}
 	if len(strings.TrimSpace(string(out))) == 0 || json.Unmarshal(out, &rows) != nil {
 		return nil

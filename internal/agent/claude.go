@@ -24,17 +24,17 @@ type claudeReader struct {
 }
 
 type transcript struct {
-	mod     time.Time
-	size    int64
-	info    transcriptInfo
+	mod  time.Time
+	size int64
+	info transcriptInfo
 }
 
 type transcriptInfo struct {
 	model, title, branch, lastMsg, cwd string
-	ctx                           int64
-	lastAssistant, lastPrompt     time.Time
-	firstAt                       time.Time
-	tools                         []model.ToolUse
+	ctx                                int64
+	lastAssistant, lastPrompt          time.Time
+	firstAt                            time.Time
+	tools                              []model.ToolUse
 }
 
 func newClaudeReader() *claudeReader {

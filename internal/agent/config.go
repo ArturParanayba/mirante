@@ -13,10 +13,10 @@ import (
 
 // Config is ~/.config/mirante/agent.json (mode 0600: it holds this computer's token).
 type Config struct {
-	Server             string      `json:"server"`             // https://servidor.sua-rede.ts.net
-	Token              string      `json:"token"`              // from `mirante server add-agent`
-	Proxy              string      `json:"proxy,omitempty"`    // socks5://localhost:1055 when Tailscale runs in userspace mode
-	Disks              []DiskCfg   `json:"disks,omitempty"`    // disks to show; "/" when empty
+	Server             string      `json:"server"`          // https://servidor.sua-rede.ts.net
+	Token              string      `json:"token"`           // from `mirante server add-agent`
+	Proxy              string      `json:"proxy,omitempty"` // socks5://localhost:1055 when Tailscale runs in userspace mode
+	Disks              []DiskCfg   `json:"disks,omitempty"` // disks to show; "/" when empty
 	ClaudeLimits       *bool       `json:"claudeLimits,omitempty"`
 	CodexLimits        *bool       `json:"codexLimits,omitempty"`
 	ApprovalTimeoutSec int         `json:"approvalTimeoutSec,omitempty"`

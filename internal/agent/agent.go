@@ -146,7 +146,9 @@ func (a *Agent) post(ctx context.Context, path string, v any) error {
 	return nil
 }
 
-func (a *Agent) send(ctx context.Context) error { return a.post(ctx, "/agent/v1/report", a.report(ctx)) }
+func (a *Agent) send(ctx context.Context) error {
+	return a.post(ctx, "/agent/v1/report", a.report(ctx))
+}
 
 // commands long-polls the server for buttons pressed on the iPad.
 func (a *Agent) commands(ctx context.Context) {

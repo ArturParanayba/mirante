@@ -201,12 +201,15 @@ function sessions() {
       <span class="a num" style="color:${s.st === 'idle' ? 'var(--mute)' : ST[s.st][1]}">${ago(s.since)}</span></button>`).join('');
 }
 function ring(L) {
-  const r = 50, C = 2 * Math.PI * r, c = L.who === 'claude' ? 'var(--claude)' : 'var(--codex)';
-  const a = elapsed(L) * 2 * Math.PI - Math.PI / 2;
-  const px = rr => (60 + rr * Math.cos(a)).toFixed(1), py = rr => (60 + rr * Math.sin(a)).toFixed(1);
-  return `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${r}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="11"/>
-    <circle cx="60" cy="60" r="${r}" fill="none" stroke="${c}" stroke-width="11" stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="${(C * L.used / 100).toFixed(1)} ${C.toFixed(1)}"/>
-    <line x1="${px(38)}" y1="${py(38)}" x2="${px(62)}" y2="${py(62)}" stroke="#fff" stroke-opacity=".75" stroke-width="3" stroke-linecap="round"/></svg>`;
+  // Anel de 0 a 100% a partir do topo; o traço branco marca onde o uso estaria no ritmo exato até o reset.
+  const r = 48, sw = 10, C = 2 * Math.PI * r, c = L.who === 'claude' ? 'var(--claude)' : 'var(--codex)';
+  const u = Math.max(0, Math.min(100, L.used)) / 100, a = elapsed(L) * 2 * Math.PI - Math.PI / 2;
+  const px = rr => (60 + rr * Math.cos(a)).toFixed(2), py = rr => (60 + rr * Math.sin(a)).toFixed(2);
+  const arc = u <= 0 ? '' : u >= 1 ? `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${c}" stroke-width="${sw}"/>`
+    : `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="butt" transform="rotate(-90 60 60)" stroke-dasharray="${(C * u).toFixed(2)} ${C.toFixed(2)}"/>`;
+  return `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${r}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="${sw}"/>${arc}
+    <line x1="${px(r - sw / 2 - 2)}" y1="${py(r - sw / 2 - 2)}" x2="${px(r + sw / 2 + 2)}" y2="${py(r + sw / 2 + 2)}" stroke="#13161b" stroke-width="4.5"/>
+    <line x1="${px(r - sw / 2 - 2)}" y1="${py(r - sw / 2 - 2)}" x2="${px(r + sw / 2 + 2)}" y2="${py(r + sw / 2 + 2)}" stroke="#fff" stroke-opacity=".85" stroke-width="2"/></svg>`;
 }
 function pace(L) {
   const gone = elapsed(L) * L.win, rate = L.used / Math.max(gone, MIN), full = (100 - L.used) / rate;
@@ -307,7 +310,7 @@ function limSheet(who) {
     after: () => Ls.forEach((L, i) => {
       const e = Math.max(elapsed(L), .001), fx = L.used / e, cc = who === 'claude' ? '#e07a55' : '#e8eaee';
       const end = fx > 100 ? [e * 100 / L.used, 100] : [1, fx];
-      chart($('lf' + i), { ymax: 100, yfmt: v => v + '%', xl: [[0, 'início'], [e, 'agora'], [1, 'reset']],
+      chart($('lf' + i), { ymax: 100, yfmt: v => v + '%', xl: [[0, 'início'], ...(e > .14 && e < .86 ? [[e, 'agora']] : []), [1, 'reset']],
         series: [{ pts: [[0, 0], [1, 100]], c: 'rgba(255,255,255,.35)', dash: 1, wd: 1.5 }, { pts: [[e, L.used], end], c: cc, dash: 1, wd: 1.5 },
           { pts: L.hist, c: cc, fill: who === 'claude' ? 'rgba(224,122,85,.15)' : 'rgba(232,234,238,.1)' }], marks: [[e, L.used, cc]] });
     }) };

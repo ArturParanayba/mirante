@@ -138,7 +138,7 @@ func claudeLimits(ctx context.Context) ([]model.Limit, time.Duration, error) {
 				name = l.Scope.Model.DisplayName
 				lim.Key += "_" + strings.ToLower(name)
 			}
-			lim.Label, lim.WindowSec = "Semanal · "+name, 7*86400
+			lim.Label, lim.WindowSec = name, 7*86400 // short: "Claude · Fable" fits on one line; the reset date shows it is weekly
 		default:
 			continue
 		}

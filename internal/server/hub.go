@@ -346,18 +346,18 @@ type MeetingView struct {
 }
 
 type Snapshot struct {
-	Now       int64          `json:"now"`
-	Machines  []MachineView  `json:"machines"`
+	Now       int64           `json:"now"`
+	Machines  []MachineView   `json:"machines"`
 	Sessions  []model.Session `json:"sessions"`
-	Approvals []ApprovalView `json:"approvals"`
-	Limits    []LimitView    `json:"limits"`
-	Calendars []CalendarView `json:"calendars"`
-	Events    []Event        `json:"events"`
-	Meeting   *MeetingView   `json:"meeting"`
-	Deck      []DeckView     `json:"deck"`
-	Apps      []string       `json:"apps"`
-	Board     *Board         `json:"board"`
-	Errors    []string       `json:"errors"`
+	Approvals []ApprovalView  `json:"approvals"`
+	Limits    []LimitView     `json:"limits"`
+	Calendars []CalendarView  `json:"calendars"`
+	Events    []Event         `json:"events"`
+	Meeting   *MeetingView    `json:"meeting"`
+	Deck      []DeckView      `json:"deck"`
+	Apps      []string        `json:"apps"`
+	Board     *Board          `json:"board"`
+	Errors    []string        `json:"errors"`
 }
 
 type CalendarView struct {

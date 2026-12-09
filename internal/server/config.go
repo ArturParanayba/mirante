@@ -16,13 +16,13 @@ import (
 // Config is ~/.config/mirante/server.json. It holds secrets (agent token hashes, calendar addresses, the Trello
 // token), so it is written with mode 0600 and must never be committed.
 type Config struct {
-	Listen             string       `json:"listen"`
-	SecureCookie       bool         `json:"secureCookie"`
-	ApprovalTimeoutSec int          `json:"approvalTimeoutSec"`
-	LinksMachine       string       `json:"linksMachine"`
-	Agents             []AgentCfg   `json:"agents"`
+	Listen             string        `json:"listen"`
+	SecureCookie       bool          `json:"secureCookie"`
+	ApprovalTimeoutSec int           `json:"approvalTimeoutSec"`
+	LinksMachine       string        `json:"linksMachine"`
+	Agents             []AgentCfg    `json:"agents"`
 	Calendars          []CalendarCfg `json:"calendars"`
-	Trello             *TrelloCfg   `json:"trello,omitempty"`
+	Trello             *TrelloCfg    `json:"trello,omitempty"`
 }
 
 type AgentCfg struct {
