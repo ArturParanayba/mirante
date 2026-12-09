@@ -158,11 +158,13 @@ button:focus-visible,.tap:focus-visible{outline:3px solid var(--blue);outline-of
 .lim>button{background:none;border-radius:16px;padding:4px 2px;align-self:start;display:flex;flex-direction:column;align-items:center}
 .lim .g{position:relative;aspect-ratio:1;max-width:96px;margin:0 auto;width:100%}
 .lim svg{width:100%;height:100%;display:block}
-.lim .pv{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:600}
+.lim .pv{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600}
 .lim .pv span{font-size:.5em;color:var(--mute);margin-left:1px}
 .lim .k{font-weight:650;font-size:14px;margin-top:6px}
 .lim .rs{font-size:12px;color:var(--mute)}
 .lim .pace{font-size:12px;margin-top:2px}
+.limleg{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--mute);margin-top:12px}
+.limleg i{display:inline-block;width:14px;border-radius:2px}.limleg .u{height:5px;background:var(--claude);margin-right:2px}.limleg .t{height:2px;background:rgba(255,255,255,.55);margin-left:10px}
 .brand{display:flex;gap:16px;font-size:14px;color:var(--mute);margin:-2px 0 10px}
 .brand b{color:var(--ink)}
 .pcs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;flex:1}
@@ -260,6 +262,7 @@ a{color:var(--blue)}
       <div class="hd">LIMITES <small style="margin-left:auto" id="upd"></small></div>
       <div class="brand" id="brand"></div>
       <div class="lim" id="limits"></div>
+      <div class="limleg"><i class="u"></i>usado <i class="t"></i>tempo da janela que já passou</div>
     </div>
     <div class="pcs" id="pcs"></div>
     <div class="sample" id="sample">Dados de exemplo · toque em qualquer card para ver detalhes</div>
