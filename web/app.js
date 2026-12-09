@@ -234,12 +234,12 @@ function limits() {
 function pcs() {
   $('pcs').innerHTML = PCS.map((p, i) => `<button class="card pc tap" data-pc="${i}"><div class="nm"><i class="dot on${p.online ? '' : ' off'}"></i>${esc(p.nm)}<span class="more">›</span></div>
       <div class="cpu"><b class="num">${p.online ? p.cpu + '%' : 'offline'}</b><span>${p.online ? 'CPU' : p.seen ? 'visto há ' + ago(Date.now() - p.seen) : 'nunca conectou'}</span></div>
-      <div class="spark" id="sp${i}"></div><div class="sub">${esc(p.chip)} · ligado há ${esc(p.up)}</div>
+      <div class="spark" id="sp${i}"></div>
       <div class="m" style="width:100%"><div class="row"><span>RAM</span><b class="num">${br(p.ram[0])} / ${p.ram[1]} GB</b></div>
         <div class="bar"><i style="width:${(p.ram[0] / p.ram[1] * 100).toFixed(0)}%;background:var(--violet)"></i></div></div>
-      <div class="m" style="width:100%"><div class="row"><span>Swap · ${esc(p.press)}</span><b class="num${p.swap > 4 ? ' warn' : ''}">${br(p.swap)} GB</b></div></div>
-      ${p.disks.map(([n, v]) => `<div class="m" style="width:100%"><div class="row"><span>Disco ${esc(n)}</span><b class="num${v > 85 ? ' warn' : ''}">${v}%</b></div>
-        <div class="bar"><i style="width:${v}%;background:${v > 85 ? 'var(--amber)' : '#94a3b8'}"></i></div></div>`).join('')}</button>`).join('');
+      <div class="m" style="width:100%"><div class="row"><span>Swap${p.press ? ' · ' + esc(p.press) : ''}</span><b class="num${p.swap > 4 ? ' warn' : ''}">${br(p.swap)} GB</b></div></div>
+      ${p.disks.slice().sort((x, y) => y[1] - x[1]).slice(0, 1).map(([n, v]) => `<div class="m" style="width:100%"><div class="row"><span>Disco ${esc(n)}${p.disks.length > 1 ? ` <small>+${p.disks.length - 1}</small>` : ''}</span><b class="num${v > 85 ? ' warn' : ''}">${v}%</b></div>
+        <div class="bar"><i style="width:${v}%;background:${v > 85 ? 'var(--amber)' : '#94a3b8'}"></i></div></div>`).join('')}</button>`).join('');   // the card shows the fullest disk; all of them are in the detail sheet
   PCS.forEach((p, i) => chart($('sp' + i), { ymax: 100, series: [{ pts: series(p.hist), c: '#2dd4bf', wd: 2, fill: 'rgba(45,212,191,.12)' }] }));
 }
 
