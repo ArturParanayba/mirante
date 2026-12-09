@@ -68,9 +68,26 @@ mostra a última execução do GitHub Actions dos repositórios em `"ci": ["dono
 autenticado no computador.
 
 No Mac, o deck e os controles de reunião pedem duas permissões em Ajustes do Sistema → Privacidade e Segurança:
-**Acessibilidade** (atalhos de teclado e Zoom; adicione `~/.local/bin/mirante` e adicione de novo a cada versão
-nova, porque o macOS amarra a permissão ao executável) e **Automação → Google Chrome** (Meet). Para ler o estado do
-microfone no Meet, ligue no Chrome: Visualizar → Desenvolvedor → Permitir JavaScript de Eventos da Apple.
+**Acessibilidade** (atalhos de teclado e Zoom; adicione `~/.local/bin/mirante`) e **Automação** (Google Chrome para o
+Meet; iTerm ou Terminal para trazer a janela de uma sessão). Para ler o estado do microfone no Meet, ligue no Chrome:
+Visualizar → Desenvolvedor → Permitir JavaScript de Eventos da Apple.
+
+O macOS amarra essas permissões à assinatura do executável. A assinatura padrão do Go muda a cada versão, então as
+permissões se perdem em toda atualização. Para evitar isso, crie uma vez um certificado próprio de assinatura nas Chaves
+do Mac; o `make build` passa a assinar com ele quando o encontra:
+
+```sh
+cd "$(mktemp -d)" && umask 077
+printf '[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n[dn]\nCN=Mirante Local\n[ext]\nbasicConstraints=critical,CA:false\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=critical,codeSigning\n' > cfg
+/usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 3650 -config cfg
+PW=$(/usr/bin/openssl rand -hex 16)
+/usr/bin/openssl pkcs12 -export -inkey key.pem -in cert.pem -name "Mirante Local" -out id.p12 -passout pass:$PW
+security import id.p12 -k ~/Library/Keychains/login.keychain-db -P "$PW" -T /usr/bin/codesign
+rm -f key.pem id.p12
+```
+
+O certificado não precisa ser marcado como confiável. Depois da primeira versão assinada, conceda as permissões mais uma
+vez; as versões seguintes as mantêm.
 
 ## 4. Parear o iPad
 
