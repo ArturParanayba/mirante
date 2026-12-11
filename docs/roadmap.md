@@ -52,8 +52,22 @@ o Claude Code usado com outro modelo já aparece.
     ferramenta que aceite um comando antes de executar algo;
   - `mirante status wait|done|work`: para ganchos de notificação;
   - `mirante run -- <comando>`: acompanha uma ferramenta sem ganchos como sessão (rodando ou parada).
-- [ ] Levantar as ferramentas mais pedidas e o que cada uma oferece (ganchos de permissão, registro de sessões,
-      limites de uso).
+- [ ] Sessões a partir dos ganchos: início, fim, "terminou" e "esperando" chegam pelos ganchos de cada ferramenta,
+      sem ler os arquivos internos dela. Trazer a janela pelo terminal do processo que chamou o gancho.
+
+Levantamento (dez/2026). Conferir a documentação de cada ferramenta antes de escrever o adaptador.
+
+| Ferramenta | Como | Dificuldade | Decisão |
+|---|---|---|---|
+| DeepSeek, Kimi, GLM e outros modelos com API compatível com a Anthropic | rodam dentro do Claude Code (`ANTHROPIC_BASE_URL`) | nenhuma | só documentar; esconder os limites que não se aplicam |
+| Gemini CLI | gancho `BeforeTool` com `decision` allow/deny em `~/.gemini/settings.json`; eventos de sessão | fácil | primeira leva |
+| GitHub Copilot CLI | ganchos `preToolUse`/`permissionRequest` em `~/.copilot/settings.json` | fácil | primeira leva |
+| Grok Build (xAI) | ganchos `PreToolUse` no formato do Claude Code; lê também `.claude/settings.json` | fácil | primeira leva; identificar a ferramenta para não aparecer como Claude |
+| Cursor | ganchos em `~/.cursor/hooks.json`; relatos de que só `deny` é respeitado | média | segunda leva: sessões e avisos; autorização só se `allow` funcionar |
+| Antigravity CLI (`agy`) | tem ganchos, mas sem documentação oficial de permitir/negar | média | segunda leva, depois de testar |
+| Antigravity (IDE) | sem ganchos de permissão | difícil | fora |
+| OpenCode | plugin em JavaScript com eventos de permissão | média | depois |
+| Limites de uso de outras ferramentas | sem API pública | difícil | fora |
 - [ ] Limites: só para quem expõe; para uso por chave de API, talvez mostrar gasto em vez de limite.
 
 ## 5. Pendências menores
