@@ -76,7 +76,7 @@ Levantamento (dez/2026). Conferir a documentação de cada ferramenta antes de e
 
 - [x] Perguntas das sessões (AskUserQuestion) no iPad: destaque, som e botão de trazer a janela.
 - [ ] Depois: responder a pergunta pelo tablet (o gancho do Claude Code ainda não aceita resposta).
-- [ ] Confirmar na próxima atualização do Mac que as permissões continuaram.
+- [x] Confirmar na próxima atualização do Mac que as permissões continuaram (confirmado ao trocar o binário assinado).
 - [ ] Confirmar autorizações vindas do app Claude (não só do terminal).
 - [ ] Windows (coletor e gancho).
 - [x] Tablets Android (Chrome): layout para telas 16:9 mais baixas (os cards dos computadores cortam em 1138×640),
