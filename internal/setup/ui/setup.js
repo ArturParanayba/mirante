@@ -1,0 +1,366 @@
+'use strict';
+/* Página de configuração do Mirante: fala só com o próprio computador, com a chave do link. */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const KEY = (location.hash.match(/k=([a-z0-9]+)/) || [])[1] || sessionStorage.getItem('mirante.setup') || '';
+if (KEY) { sessionStorage.setItem('mirante.setup', KEY); history.replaceState(null, '', location.pathname); }
+
+async function api(method, path, body) {
+  const r = await fetch('api/' + path, { method, headers: { 'X-Setup-Key': KEY, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  let d = null; try { d = await r.json(); } catch (e) { /* vazio */ }
+  if (!r.ok) throw new Error((d && d.error) || 'erro ' + r.status);
+  return d;
+}
+let toastT;
+function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4200); }
+// runs an action from a button: shows errors next to it and reloads the status after
+async function act(btn, f, okMsg, reload = true) {
+  const err = btn.closest('.card, main').querySelector('.err');
+  if (err) err.textContent = '';
+  btn.disabled = true;
+  try { const r = await f(); if (r && r.note) toast(r.note); else if (okMsg) toast(okMsg); if (reload) await load(); return r; }
+  catch (e) { if (err) err.textContent = e.message; else toast(e.message); }
+  finally { btn.disabled = false; }
+}
+
+let S = null, cur = '', flow = '';
+const SECTIONS = [
+  ['inicio', 'Começar', null],
+  ['conexao', 'Conexão', 'SERVIDOR'], ['tablets', 'Tablets', 'SERVIDOR'], ['computadores', 'Computadores', 'SERVIDOR'],
+  ['agendas', 'Agendas', 'SERVIDOR'], ['trello', 'Trello', 'SERVIDOR'], ['clima', 'Clima', 'SERVIDOR'], ['sites', 'Sites vigiados', 'SERVIDOR'],
+  ['servico', 'Serviço do servidor', 'SERVIDOR'],
+  ['coletor', 'Coletor', 'ESTE COMPUTADOR'], ['deck', 'Botões do deck', 'ESTE COMPUTADOR'], ['ias', 'Ferramentas de IA', 'ESTE COMPUTADOR'],
+  ['permissoes', 'Permissões do Mac', 'ESTE COMPUTADOR'], ['assinatura', 'Assinatura do Mac', 'ESTE COMPUTADOR']
+];
+function visible(id) {
+  const sv = !!S.server, mac = S.os === 'darwin';
+  if (id === 'inicio') return true;
+  if (['conexao', 'servico'].includes(id)) return sv || flow === 'solo' || flow === 'server';
+  if (['tablets', 'computadores', 'agendas', 'trello', 'clima', 'sites'].includes(id)) return sv;
+  if (['permissoes', 'assinatura'].includes(id)) return mac;
+  return true;
+}
+function dot(id) {
+  const sv = S.server || {}, ag = S.agent;
+  switch (id) {
+    case 'conexao': return sv.publicUrl ? 'ok' : sv.mode === 'antigo' ? 'ok' : '';
+    case 'tablets': return (sv.devices || []).length ? 'ok' : '';
+    case 'computadores': return (sv.agents || []).length ? 'ok' : '';
+    case 'agendas': return (sv.calendars || []).length ? 'ok' : '';
+    case 'trello': return sv.trello && sv.trello.board ? 'ok' : sv.trello && sv.trello.keys ? 'warn' : '';
+    case 'clima': return sv.weather ? 'ok' : '';
+    case 'sites': return (sv.checks || []).length ? 'ok' : '';
+    case 'servico': return S.serverService && S.serverService.running ? 'ok' : S.serverService && S.serverService.installed ? 'bad' : '';
+    case 'coletor': return ag.joined ? (ag.online ? 'ok' : 'bad') : '';
+    case 'deck': return (ag.deck || []).length ? 'ok' : '';
+    case 'ias': return ag.hooks.some(h => h.installed) ? (ag.hooks.some(h => h.installed && !h.current) ? 'warn' : 'ok') : '';
+    case 'permissoes': { const p = ag.perms; return !p ? '' : p.accessibility === 'ok' ? 'ok' : p.accessibility === 'denied' ? 'bad' : 'warn'; }
+    case 'assinatura': return ag.sign.signed ? 'ok' : 'warn';
+  }
+  return '';
+}
+function nav() {
+  let g = null, h = '';
+  for (const [id, name, group] of SECTIONS) {
+    if (!visible(id)) continue;
+    if (group !== g) { g = group; if (g) h += `<h6>${g}</h6>`; }
+    h += `<button class="${id === cur ? 'on' : ''}" data-go="${id}"><i class="${dot(id)}"></i>${name}</button>`;
+  }
+  $('nav').innerHTML = h;
+}
+async function load() {
+  S = await api('GET', 'status');
+  $('sub').textContent = `${S.host} · Mirante ${S.version}`;
+  if (!cur) cur = S.server || S.agent.joined ? (S.server ? 'conexao' : 'coletor') : 'inicio';
+  nav(); await show(cur, true);
+}
+let seq = 0;
+async function show(id, keep) {
+  cur = id; nav();
+  const m = $('main'), my = ++seq;
+  if (!keep) m.innerHTML = '<p class="lead">Carregando…</p>';
+  const html = await VIEWS[id]();
+  if (my !== seq) return;                                   // another screen was chosen meanwhile
+  m.innerHTML = html;
+  m.scrollTop = 0;
+}
+
+/* ---------- telas ---------- */
+const pill = (cls, t) => `<span class="pill ${cls}">${esc(t)}</span>`;
+const VIEWS = {
+  inicio: async () => `<h2>Como você vai usar o Mirante?</h2><p class="lead">O Mirante tem um servidor (que o tablet abre) e um coletor em cada computador (que manda sessões, limites e métricas). Escolha o seu caso.</p>
+    <div class="roles">
+      <button class="role" data-role="solo"><b>Só tenho este computador</b><span>Servidor e coletor aqui. O tablet abre o painel deste computador.</span></button>
+      <button class="role" data-role="server"><b>Este é o servidor</b><span>Um computador sempre ligado. Os outros se ligam a ele com um convite.</span></button>
+      <button class="role" data-role="join"><b>Ligar a um servidor</b><span>Já existe um servidor: cole o código de convite que ele gerou.</span></button>
+    </div>
+    ${S.server || S.agent.joined ? `<p class="note" style="margin-top:18px">Este computador já está configurado: use o menu ao lado para mudar o que quiser.</p>` : ''}`,
+
+  conexao: async () => {
+    const n = await api('GET', 'network'), ts = n.tailscale, lan = n.lan, sv = S.server || {};
+    const tsState = !ts.installed ? pill('bad', 'não instalado') : !ts.running ? pill('warn', 'desligado') : !ts.https ? pill('warn', 'HTTPS desligado') : pill('ok', ts.dnsName);
+    return `<h2>Conexão</h2><p class="lead">Como o tablet e os outros computadores chegam a este servidor.${sv.publicUrl ? ` Hoje: <a href="${esc(sv.publicUrl)}" target="_blank" rel="noopener">${esc(sv.publicUrl)}</a>.` : sv.mode === 'antigo' ? ' Hoje: configurado à mão (Tailscale), antes desta página.' : ''}</p>
+    <div class="card"><h3 style="margin-top:0">Tailscale (recomendado) ${tsState}</h3>
+      <p class="note">Funciona de qualquer lugar, cifrado, sem abrir nada na internet. Precisa do app do Tailscale neste computador e no tablet, na mesma conta.</p>
+      ${!ts.installed ? `<p>Instale em <a href="https://tailscale.com/download" target="_blank" rel="noopener">tailscale.com/download</a>, entre na sua conta e volte aqui.</p>` :
+        !ts.running ? '<p>Abra o Tailscale e entre na sua conta.</p>' :
+        !ts.https ? '<p>No painel do Tailscale (login.tailscale.com), em <b>DNS</b>, ligue <b>HTTPS Certificates</b>.</p>' : ''}
+      <div class="row"><label class="n">Porta<select id="tsport"><option value="443"${ts.ourPort === '8443' ? '' : ' selected'}>443 (padrão)</option><option value="8443"${ts.ourPort === '8443' ? ' selected' : ''}>8443 (se a 443 já é usada)</option></select></label>
+      <button class="btn go n" data-net="tailscale"${ts.installed && ts.running && ts.https ? '' : ' disabled'}>Usar o Tailscale</button></div>
+      ${ts.userspace ? '<p class="note">O Tailscale deste computador roda em modo userspace: o coletor usa o proxy dele sozinho.</p>' : ''}
+      <p class="err"></p></div>
+    <div class="card"><h3 style="margin-top:0">Só na rede de casa</h3>
+      <p class="note">Sem VPN e sem cadastro, mas o tablet e os computadores precisam estar no mesmo Wi-Fi. Fora de casa não conecta. Vale reservar o endereço deste computador no roteador, para ele não mudar.</p>
+      ${lan.ips && lan.ips.length ? `<div class="row"><label>Endereço deste computador<select id="lanip">${lan.ips.map(ip => `<option>${esc(ip)}</option>`).join('')}</select></label>
+        <label>O tablet abre por<select id="lanname">${lan.host ? `<option value="host">${esc(lan.host)} (o nome segue o computador)</option>` : ''}<option value="ip">o endereço IP</option></select></label></div>
+        <label style="color:var(--ink)"><input type="checkbox" id="lantls" checked>Usar HTTPS (recomendado)</label>
+        <p class="note">Com HTTPS o tráfego é cifrado e a tela do tablet fica acesa sozinha; o tablet instala um certificado deste computador uma vez (a tela Tablets mostra como). Sem HTTPS, desligue o bloqueio automático do tablet nos ajustes dele.</p>
+        <button class="btn go" data-net="lan">Usar a rede de casa</button>` : '<p class="warn">Não achei um endereço da rede de casa neste computador.</p>'}
+      <p class="err"></p></div>`;
+  },
+
+  tablets: async () => {
+    const sv = S.server;
+    return `<h2>Tablets</h2><p class="lead">iPad ou tablet Android. Gere um código e aponte a câmera do tablet para o QR code.</p>
+    <div class="card"><button class="btn go" id="pairbtn">Parear tablet</button><div id="pairout"></div><p class="err"></p></div>
+    <h3>Pareados</h3><div class="list">${(sv.devices || []).length ? sv.devices.map(d => `<div class="item"><span class="grow">${esc(d.name)}</span><small>desde ${new Date(d.createdAt).toLocaleDateString('pt-BR')} · visto ${new Date(d.seenAt).toLocaleString('pt-BR')}</small></div>`).join('') : '<p class="note">Nenhum ainda.</p>'}</div>`;
+  },
+
+  computadores: async () => {
+    const sv = S.server;
+    return `<h2>Computadores</h2><p class="lead">Cada computador manda as sessões de IA, os limites e as métricas. Para ligar outro computador, gere um convite.</p>
+    <div class="list">${(sv.agents || []).map(a => `<div class="item"><span class="grow">${esc(a.name)} <small>${esc(a.id)}</small></span><button class="btn red" data-rmagent="${esc(a.id)}">Remover</button></div>`).join('') || '<p class="note">Nenhum ainda.</p>'}</div>
+    <div class="card"><h3 style="margin-top:0">Convidar computador</h3><div class="row"><label>Nome do computador<input id="invname" placeholder="MacBook do trabalho" maxlength="40"></label><button class="btn go n" id="invbtn">Gerar convite</button></div>
+      <div id="invout"></div><p class="err"></p></div>`;
+  },
+
+  agendas: async () => {
+    const sv = S.server;
+    return `<h2>Agendas</h2><p class="lead">Qualquer agenda com endereço iCal. No Google Agenda: Configurações → a agenda → Integrar agenda → <b>Endereço secreto no formato iCal</b>. O endereço é uma senha: ele fica só neste computador.</p>
+    <div class="list">${(sv.calendars || []).map(c => `<div class="item"><i class="sw" style="background:${esc(c.color)}"></i><span class="grow">${esc(c.name)}</span><button class="btn red" data-rmcal="${esc(c.name)}">Remover</button></div>`).join('') || '<p class="note">Nenhuma ainda.</p>'}</div>
+    <div class="card"><div class="row"><label>Nome<input id="calname" placeholder="Trabalho" maxlength="30"></label><label class="n">Cor<input type="color" id="calcolor" value="#60a5fa" style="width:56px;height:40px;padding:3px"></label></div>
+      <label>Endereço secreto (iCal)<input id="calurl" type="password" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" autocomplete="off"></label>
+      <button class="btn go" id="caladd" style="margin-top:12px">Adicionar agenda</button><p class="err"></p></div>`;
+  },
+
+  trello: async () => {
+    const t = (S.server || {}).trello;
+    let boards = '';
+    if (t && t.keys) {
+      try { const bs = await api('GET', 'trello/boards'); boards = `<label>Quadro<select id="tboard"><option value="">escolha…</option>${bs.map(b => `<option value="${esc(b.id)}"${b.id === t.board ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label><div id="tlists"></div>`; }
+      catch (e) { boards = `<p class="err">${esc(e.message)}</p>`; }
+    }
+    return `<h2>Trello</h2><p class="lead">O quadro de tarefas do tablet. Crie uma chave em <a href="https://trello.com/power-ups/admin" target="_blank" rel="noopener">trello.com/power-ups/admin</a> (um Power-Up novo → API key) e gere o token pelo link "Token" ao lado da chave.</p>
+    <div class="card"><h3 style="margin-top:0">Chave e token ${t && t.keys ? pill('ok', 'guardados') : ''}</h3>
+      <div class="row"><label>API key<input id="tkey" autocomplete="off" placeholder="32 letras e números"></label><label>Token<input id="ttok" type="password" autocomplete="off"></label><button class="btn go n" id="tsave">Guardar</button></div><p class="err"></p></div>
+    ${t && t.keys ? `<div class="card"><h3 style="margin-top:0">Quadro e colunas</h3>${boards}<p class="err"></p></div><button class="btn red" id="trm">Desligar o Trello</button>` : ''}`;
+  },
+
+  clima: async () => {
+    const sv = S.server;
+    return `<h2>Clima</h2><p class="lead">A previsão aparece embaixo da data (Open-Meteo, sem cadastro).${sv.weather ? ` Hoje: <b>${esc(sv.weather)}</b>.` : ''}</p>
+    <div class="card"><div class="row"><label>Cidade<input id="wq" placeholder="Brasília"></label><button class="btn go n" id="wsearch">Procurar</button></div><div id="wres" class="list"></div><p class="err"></p></div>
+    ${sv.weather ? '<button class="btn red" id="wrm">Tirar o clima</button>' : ''}`;
+  },
+
+  sites: async () => {
+    const sv = S.server;
+    return `<h2>Sites vigiados</h2><p class="lead">O servidor abre cada endereço a cada minuto: verde enquanto responde, amarelo numa falha, vermelho em duas seguidas.</p>
+    <div class="list">${(sv.checks || []).map(c => `<div class="item"><span class="grow">${esc(c.name)} <small>${esc(c.url)}${c.expect ? ' · espera ' + esc(c.expect) : ''}</small></span><button class="btn red" data-rmcheck="${esc(c.name)}">Remover</button></div>`).join('') || '<p class="note">Nenhum ainda.</p>'}</div>
+    <div class="card"><div class="row"><label>Nome<input id="ckname" maxlength="30" placeholder="site"></label><label>Endereço<input id="ckurl" placeholder="https://"></label></div>
+      <label>Texto esperado na resposta (opcional)<input id="ckexp" placeholder='"status":"ok"'></label><button class="btn go" id="ckadd" style="margin-top:12px">Adicionar</button><p class="err"></p></div>`;
+  },
+
+  servico: async () => {
+    const s = S.serverService || { installed: false, running: false };
+    return `<h2>Serviço do servidor</h2><p class="lead">O servidor roda em segundo plano e volta sozinho quando o computador liga.</p>
+    <div class="card"><p>${s.running ? pill('ok', 'rodando') : s.installed ? pill('bad', 'parado') : pill('', 'não instalado')}</p>
+      <button class="btn go" data-svc="server">${s.installed ? 'Reinstalar e reiniciar' : 'Instalar e ligar'}</button>
+      ${s.linger === false ? '<p class="note">No Linux, para o servidor rodar mesmo sem você logado, rode uma vez no terminal: <code>sudo loginctl enable-linger $USER</code></p>' : ''}<p class="err"></p></div>`;
+  },
+
+  coletor: async () => {
+    const a = S.agent;
+    return `<h2>Coletor deste computador</h2><p class="lead">Manda ao servidor as sessões de IA, os limites, as métricas e os serviços deste computador, e executa os botões do deck.</p>
+    <div class="card"><h3 style="margin-top:0">Servidor ${a.joined ? (a.online ? pill('ok', 'conectado') : pill('bad', 'sem resposta')) : pill('', 'não ligado')}</h3>
+      ${a.joined ? `<p class="note">${esc(a.server)}</p>` : ''}
+      <label>Código de convite (gerado na página de configuração do servidor)<textarea id="invcode" placeholder="mirante1.…"></textarea></label>
+      <button class="btn go" id="joinbtn" style="margin-top:10px">${a.joined ? 'Ligar a outro servidor' : 'Ligar'}</button><p class="err"></p></div>
+    <div class="card"><h3 style="margin-top:0">Serviços mostrados no tablet</h3>
+      <label style="color:var(--ink)"><input type="checkbox" id="cdocker"${a.docker === false ? '' : ' checked'}>Containers do Docker (quando o Docker está instalado)</label>
+      <label>Repositórios do GitHub Actions (um por linha, dono/nome; usa o <code>gh</code> deste computador)<textarea id="cci">${esc((a.ci || []).join('\n'))}</textarea></label>
+      <div class="row" style="margin-top:10px"><button class="btn n" id="ghload">Ver meus repositórios</button><button class="btn go n" id="csave">Salvar</button></div><div id="ghlist" class="list"></div><p class="err"></p></div>
+    <div class="card"><h3 style="margin-top:0">Serviço do coletor ${a.service.running ? pill('ok', 'rodando') : a.service.installed ? pill('bad', 'parado') : pill('', 'não instalado')}</h3>
+      <button class="btn" data-svc="agent">${a.service.installed ? 'Reinstalar e reiniciar' : 'Instalar e ligar'}</button><p class="err"></p></div>`;
+  },
+
+  deck: async () => {
+    const d = S.agent.deck || [];
+    return `<h2>Botões do deck</h2><p class="lead">Os atalhos do tablet para este computador: abrir um app, abrir um endereço, apertar um atalho de teclado ou controlar a música. Botões de comando só podem ser escritos à mão no <code>agent.json</code>: aqui eles aparecem, mas só mudam nome, ícone, cor e aba.</p>
+    <div class="list deck" id="decklist">${d.map(btnRow).join('')}</div>
+    <div class="row"><button class="btn n" id="deckadd">Novo botão</button><button class="btn go n" id="decksave">Salvar botões</button></div><p class="err"></p>
+    <p class="note">Ícones: nomes do <a href="https://lucide.dev/icons" target="_blank" rel="noopener">Lucide</a> (terminal, code, globe, music…). Atalhos: <code>cmd+shift+4</code>, <code>ctrl+alt+t</code>.</p>`;
+  },
+
+  ias: async () => {
+    const hs = S.agent.hooks;
+    return `<h2>Ferramentas de IA</h2><p class="lead">O Mirante lê as sessões do Claude Code e do Codex sozinho. Os ganchos levam ao tablet os pedidos de autorização (Claude Code e Codex) e as sessões das outras ferramentas. Antes de gravar, você vê exatamente o que muda no arquivo; uma cópia do arquivo anterior fica ao lado (.mirante-bak).</p>
+    ${hs.map(h => `<div class="card" data-tool="${esc(h.id)}"><h3 style="margin-top:0">${esc(h.name)} ${h.installed ? (h.current ? pill('ok', 'instalado') : pill('warn', 'aponta para outro mirante')) : h.present ? pill('', 'não instalado') : pill('', 'ferramenta não encontrada')} ${h.approvals ? pill('ok', 'autorizações no tablet') : ''}</h3>
+      <p class="note">${esc(h.note)}<br><code>${esc(h.file)}</code></p>
+      <div class="row"><button class="btn n" data-hook="${esc(h.id)}" data-on="1">${h.installed && !h.current ? 'Atualizar' : 'Ver mudança para instalar'}</button>${h.installed ? `<button class="btn red n" data-hook="${esc(h.id)}" data-on="0">Ver mudança para remover</button>` : ''}</div>
+      <div class="hookout"></div><p class="err"></p></div>`).join('')}`;
+  },
+
+  permissoes: async () => {
+    const p = S.agent.perms, path = S.agent.sign.path;
+    const st = v => v === 'ok' ? pill('ok', 'permitido') : v === 'denied' ? pill('bad', 'negado') : pill('warn', 'não verificado');
+    return `<h2>Permissões do Mac</h2><p class="lead">O coletor precisa de duas permissões em Ajustes do Sistema → Privacidade e Segurança. Quem verifica é o próprio coletor, quando liga.</p>
+    <div class="card"><h3 style="margin-top:0">Acessibilidade ${st(p && p.accessibility)}</h3>
+      <p class="note">Para os atalhos de teclado do deck e o Zoom. Clique em <b>+</b> e escolha <code>${esc(path)}</code> (no seletor, <b>Cmd+Shift+G</b> e cole o caminho). Se ele já estiver na lista e ainda assim aparecer negado, remova (−) e adicione de novo.</p>
+      <button class="btn" data-pane="accessibility">Abrir Acessibilidade</button></div>
+    <div class="card"><h3 style="margin-top:0">Automação</h3>
+      <p class="note">Para ler o microfone do Meet (Chrome) e trazer a janela de uma sessão (iTerm ou Terminal). O Mac pergunta "mirante quer controlar…" na primeira vez: clique em <b>Permitir</b>.</p>
+      ${p && Object.keys(p.automation || {}).length ? `<div class="list">${Object.entries(p.automation).map(([k, v]) => `<div class="item"><span class="grow">${esc(k)}</span>${st(v)}</div>`).join('')}</div>` : '<p class="note">Nenhum desses apps estava aberto na última verificação.</p>'}
+      <button class="btn" data-pane="automation">Abrir Automação</button></div>
+    <div class="row"><button class="btn go n" id="permcheck">Verificar de novo</button>${p ? `<span class="note">Última verificação: ${new Date(p.at).toLocaleString('pt-BR')}</span>` : ''}</div><p class="err"></p>`;
+  },
+
+  assinatura: async () => {
+    const s = S.agent.sign;
+    return `<h2>Assinatura do Mac</h2><p class="lead">O macOS amarra as permissões à assinatura do programa. Assinando todas as versões com o mesmo certificado ("Mirante Local", criado nas Chaves deste Mac), as permissões continuam valendo depois de cada atualização.</p>
+    <div class="card"><p>${s.signed ? pill('ok', 'assinado com Mirante Local') : s.identity ? pill('warn', 'certificado existe, binário sem assinatura') : pill('warn', 'sem certificado')}</p>
+      <p class="note"><code>${esc(s.path)}</code></p>
+      ${s.signed ? '' : '<button class="btn go" id="signbtn">Criar o certificado e assinar</button><p class="note">Depois da primeira assinatura, conceda as permissões do Mac uma última vez.</p>'}<p class="err"></p></div>`;
+  }
+};
+
+/* ---------- deck ---------- */
+const KINDS = [['app', 'Abrir app'], ['url', 'Abrir endereço'], ['keys', 'Atalho de teclado'], ['media', 'Música e volume']];
+const TABS = [['fav', 'Favoritos'], ['apps', 'Apps'], ['proj', 'Projetos'], ['media', 'Mídia'], ['sys', 'Sistema']];
+const MEDIA = [['playpause', 'Tocar/pausar'], ['next', 'Próxima'], ['prev', 'Anterior'], ['volup', 'Volume +'], ['voldown', 'Volume −'], ['mute', 'Mudo']];
+const opts = (arr, v) => arr.map(([k, n]) => `<option value="${k}"${k === v ? ' selected' : ''}>${n}</option>`).join('');
+function btnRow(b) {
+  const cmd = b.kind === 'cmd';
+  const val = b.kind === 'app' ? b.app : b.kind === 'url' ? b.url : b.kind === 'keys' ? b.keys : '';
+  return `<div class="item" data-id="${esc(b.id)}" data-kind="${esc(b.kind)}">
+    <input data-f="label" value="${esc(b.label)}" placeholder="Nome" maxlength="30">
+    <select data-f="tab">${opts(TABS, b.tab || 'fav')}</select>
+    ${cmd ? '<span class="pill">comando (agent.json)</span>' : `<select data-f="kind">${opts(KINDS, b.kind)}</select>
+    ${b.kind === 'media' ? `<select data-f="media">${opts(MEDIA, b.media)}</select>` : `<input data-f="value" value="${esc(val)}" placeholder="${b.kind === 'url' ? 'https://' : b.kind === 'keys' ? 'cmd+shift+4' : 'Nome do app'}">`}`}
+    <input data-f="icon" value="${esc(b.icon || '')}" placeholder="ícone" style="max-width:120px">
+    <input data-f="color" type="color" value="${esc(b.color || '#94a3b8')}" style="max-width:48px;padding:2px">
+    <button class="btn red" data-rmbtn>×</button></div>`;
+}
+function readDeck() {
+  return [...document.querySelectorAll('#decklist .item')].map(el => {
+    const g = f => { const x = el.querySelector(`[data-f="${f}"]`); return x ? x.value.trim() : ''; };
+    const kind = el.dataset.kind === 'cmd' ? 'cmd' : g('kind');
+    const b = { id: el.dataset.id, tab: g('tab'), label: g('label'), icon: g('icon'), color: g('color'), kind };
+    if (kind === 'app') b.app = g('value'); if (kind === 'url') b.url = g('value'); if (kind === 'keys') b.keys = g('value'); if (kind === 'media') b.media = g('media');
+    return b;
+  });
+}
+
+/* ---------- ações ---------- */
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.matches('#decklist [data-f="kind"]')) {               // trocar o tipo redesenha a linha
+    const row = t.closest('.item'), b = readDeck().find(x => x.id === row.dataset.id); b.kind = t.value; row.dataset.kind = t.value;
+    row.outerHTML = btnRow(b);
+  }
+  if (t.id === 'tboard' && t.value) loadLists(t.value);
+});
+async function loadLists(board) {
+  const box = $('tlists'), t = S.server.trello || {};
+  box.innerHTML = '<p class="note">Carregando colunas…</p>';
+  try {
+    const ls = await api('GET', 'trello/lists?board=' + encodeURIComponent(board));
+    const sel = (id, v, none) => `<select id="${id}">${none ? `<option value="">${none}</option>` : ''}${ls.map(l => `<option${l === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    const cols = t.board === board && t.columns && t.columns.length ? t.columns : ls.slice(0, 3);
+    box.innerHTML = `<div class="row"><label>Coluna 1${sel('tc1', cols[0])}</label><label>Coluna 2${sel('tc2', cols[1])}</label><label>Coluna 3${sel('tc3', cols[2])}</label></div>
+      <label>Coluna das tarefas feitas (fica fora das contas)${sel('tdone', t.board === board ? t.done : '', '(nenhuma)')}</label><button class="btn go" id="tboardsave" style="margin-top:12px">Salvar quadro</button>`;
+  } catch (e) { box.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if (d.go) return show(d.go);
+  if (b.id === 'done') { await api('POST', 'done').catch(() => {}); document.body.innerHTML = '<main><h2>Pronto.</h2><p class="lead">A página de configuração foi fechada. Para abrir de novo: <code>mirante setup</code>.</p></main>'; return; }
+  if (d.role) { flow = d.role; return show(flow === 'join' ? 'coletor' : 'conexao'); }
+  if (d.net) {
+    const body = d.net === 'tailscale' ? { mode: 'tailscale', port: $('tsport').value } :
+      { mode: 'lan', ip: $('lanip').value, name: $('lanname').value === 'host' ? $('lanname').selectedOptions[0].textContent.split(' ')[0] : $('lanip').value, tls: $('lantls').checked };
+    const r = await act(b, async () => {
+      const r = await api('POST', 'network', body);
+      if (flow === 'solo') await api('POST', 'solo', {});
+      if (flow === 'server') await api('POST', 'service/server');
+      return r;
+    }, 'Conexão salva');
+    if (r) { flow = ''; show('tablets'); }
+    return;
+  }
+  if (b.id === 'pairbtn') {
+    const r = await act(b, () => api('POST', 'pair'), '', false);
+    if (r) {
+      $('pairout').innerHTML = `${r.profile ? `<h3>1. Instale o certificado deste computador (uma vez)</h3><div class="qr"><img src="${r.profileQr}" alt="QR code do certificado"><div>
+          <p><b>iPad:</b> aponte a câmera, baixe o perfil e instale em Ajustes → Geral → VPN e Gerenciamento de Dispositivo. Depois ligue a confiança em Ajustes → Geral → Sobre → <b>Ajustes de Confiança de Certificados</b>.</p>
+          <p><b>Android:</b> abra <a href="${esc(r.androidCert)}">${esc(r.androidCert)}</a> e instale em Configurações → Segurança → Criptografia e credenciais → Instalar certificado → <b>Certificado CA</b>.</p></div></div><h3>2. Pareie</h3>` : ''}
+        <div class="qr" style="margin-top:14px"><img src="${r.qr}" alt="QR code de pareamento"><div><p>Aponte a câmera do tablet para o QR code, ou abra <a href="${esc(r.url.split('#')[0])}" target="_blank" rel="noopener">${esc(r.url.split('#')[0])}</a> e digite:</p><p class="code">${esc(r.code)}</p>
+        <p class="note">Vale 10 minutos, uma vez. No iPad, instale primeiro o Mirante na Tela de Início (Compartilhar → Adicionar à Tela de Início) e pareie por lá: ela guarda o acesso separado do Safari.</p></div></div>`;
+    }
+    return;
+  }
+  if (b.id === 'invbtn') {
+    const r = await act(b, () => api('POST', 'invite', { name: $('invname').value }));
+    if (r) $('invout').innerHTML = `<p>No outro computador, instale o Mirante e escolha <b>Ligar a um servidor</b>. Cole este código (ele contém a senha daquele computador: mande só para você mesmo):</p><div class="inv">${esc(r.code)}</div>
+      <button class="btn" data-copy="${esc(r.code)}" style="margin-top:8px">Copiar</button><p class="note">Instalar: <code>curl -fsSL https://raw.githubusercontent.com/ArturParanayba/mirante/main/install.sh | sh</code></p>`;
+    return;
+  }
+  if (d.copy) { navigator.clipboard.writeText(d.copy).then(() => toast('Copiado')); return; }
+  if (d.rmagent) { if (confirm('Remover este computador? Ele deixa de mandar dados até receber um convite novo.')) act(b, () => api('DELETE', 'agents/' + encodeURIComponent(d.rmagent)), 'Removido'); return; }
+  if (b.id === 'caladd') return act(b, () => api('POST', 'calendars', { name: $('calname').value, color: $('calcolor').value, url: $('calurl').value }), 'Agenda adicionada');
+  if (d.rmcal) return act(b, () => api('DELETE', 'calendars/' + encodeURIComponent(d.rmcal)), 'Agenda removida');
+  if (b.id === 'tsave') return act(b, () => api('POST', 'trello/key', { key: $('tkey').value, token: $('ttok').value }), 'Chave e token guardados');
+  if (b.id === 'tboardsave') return act(b, () => api('POST', 'trello/board', { board: $('tboard').value, columns: [$('tc1').value, $('tc2').value, $('tc3').value], done: $('tdone').value }), 'Quadro salvo');
+  if (b.id === 'trm') { if (confirm('Desligar o Trello? A chave e o token saem deste computador.')) act(b, () => api('DELETE', 'trello'), 'Trello desligado'); return; }
+  if (b.id === 'wsearch') {
+    const out = $('wres'); out.innerHTML = '';
+    const r = await act(b, () => api('GET', 'weather/search?q=' + encodeURIComponent($('wq').value)), '', false);
+    if (r) { WRES = r; $('wres').innerHTML = r.map((p, i) => `<div class="item"><span class="grow">${esc(p.name)} <small>${esc([p.region, p.country].filter(Boolean).join(', '))}</small></span><button class="btn go" data-wpick="${i}">Usar</button></div>`).join(''); }
+    return;
+  }
+  if (d.wpick) return act(b, () => api('POST', 'weather', WRES[+d.wpick]), 'Clima salvo');
+  if (b.id === 'wrm') return act(b, () => api('DELETE', 'weather'), 'Clima removido');
+  if (b.id === 'ckadd') return act(b, () => api('POST', 'checks', { name: $('ckname').value, url: $('ckurl').value, expect: $('ckexp').value }), 'Site adicionado');
+  if (d.rmcheck) return act(b, () => api('DELETE', 'checks/' + encodeURIComponent(d.rmcheck)), 'Site removido');
+  if (d.svc) return act(b, () => api('POST', 'service/' + d.svc), 'Serviço ligado');
+  if (b.id === 'joinbtn') return act(b, () => api('POST', 'join', { code: $('invcode').value }), 'Ligado ao servidor');
+  if (b.id === 'csave') return act(b, () => api('POST', 'collector', { docker: $('cdocker').checked, ci: $('cci').value.split(/\s+/).filter(Boolean) }), 'Salvo');
+  if (b.id === 'ghload') {
+    const r = await act(b, () => api('GET', 'gh/repos'), '', false);
+    if (r) $('ghlist').innerHTML = r.slice(0, 40).map(n => `<div class="item"><span class="grow">${esc(n)}</span><button class="btn" data-addrepo="${esc(n)}">Adicionar</button></div>`).join('');
+    return;
+  }
+  if (d.addrepo) { const t = $('cci'); if (!t.value.split(/\s+/).includes(d.addrepo)) t.value = (t.value.trim() + '\n' + d.addrepo).trim(); b.closest('.item').remove(); return; }
+  if (b.id === 'deckadd') { $('decklist').insertAdjacentHTML('beforeend', btnRow({ id: 'b' + Date.now().toString(36), tab: 'fav', label: '', kind: 'app', icon: 'app-window', color: '#94a3b8' })); return; }
+  if (d.rmbtn !== undefined) { b.closest('.item').remove(); return; }
+  if (b.id === 'decksave') return act(b, () => api('POST', 'deck', readDeck()), 'Botões salvos');
+  if (d.hook) {
+    const card = b.closest('.card'), out = card.querySelector('.hookout');
+    const r = await act(b, () => api('GET', `hooks/${d.hook}?on=${d.on}`), '', false);
+    if (!r) return;
+    const changed = r.diff.some(l => l.op === '+' || l.op === '-');
+    out.innerHTML = changed ? `<p class="note" style="margin-top:12px">Mudança em <code>${esc(r.file)}</code>:</p><div class="diff">${r.diff.map(l => `<div class="${l.op === '+' ? 'a' : l.op === '-' ? 'd' : l.op === '…' ? 'e' : ''}">${l.op === '…' ? '   …' : esc(l.op + ' ' + l.text)}</div>`).join('')}</div>
+      <button class="btn go" data-hookapply="${esc(d.hook)}" data-on="${d.on}" style="margin-top:10px">${d.on === '1' ? 'Gravar' : 'Remover'}</button>` : '<p class="okmsg">Nada a mudar.</p>';
+    return;
+  }
+  if (d.hookapply) return act(b, () => api('POST', `hooks/${d.hookapply}?on=${d.on}`), d.on === '1' ? 'Gancho gravado' : 'Gancho removido');
+  if (d.pane) return act(b, () => api('POST', 'pane/' + d.pane));
+  if (b.id === 'permcheck') { await act(b, () => api('POST', 'perms/check')); toast('O coletor reiniciou e está verificando…'); setTimeout(load, 5000); return; }
+  if (b.id === 'signbtn') return act(b, () => api('POST', 'sign'), 'Assinado');
+});
+let WRES = [];
+
+if (!KEY) $('main').innerHTML = '<h2>Link incompleto</h2><p class="lead">Abra a página pelo link que o <code>mirante setup</code> mostrou no terminal.</p>';
+else load().catch(e => { $('main').innerHTML = `<h2>Não consegui carregar</h2><p class="lead">${esc(e.message)}</p>`; });

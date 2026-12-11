@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"crypto/tls"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -33,8 +35,8 @@ func Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if host, _, err := net.SplitHostPort(cfg.Listen); err != nil || (host != "127.0.0.1" && host != "::1" && host != "localhost" && !strings.HasPrefix(host, "100.")) {
-		return errors.New("listen precisa ser 127.0.0.1 (atrás do `tailscale serve`) ou um IP do Tailscale (100.x): nunca 0.0.0.0")
+	if err := checkListen(cfg); err != nil {
+		return err
 	}
 	h := NewHub(cfg)
 	s := &srv{h: h}
@@ -49,6 +51,8 @@ func Run(ctx context.Context) error {
 	files := http.FileServer(http.FS(static))
 	mux.Handle("GET /", files)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
+	mux.HandleFunc("GET /mirante-ca.mobileconfig", caProfile)
+	mux.HandleFunc("GET /mirante-ca.crt", caCert)
 
 	mux.HandleFunc("POST /api/pair", s.pair)
 	mux.HandleFunc("GET /api/state", s.device(s.state))
@@ -67,6 +71,7 @@ func Run(ctx context.Context) error {
 	mux.HandleFunc("GET /agent/v1/commands", s.agent(s.commands))
 	mux.HandleFunc("POST /agent/v1/results", s.agent(s.results))
 	mux.HandleFunc("POST /agent/v1/approvals", s.agent(s.approval))
+	mux.HandleFunc("POST /agent/v1/events", s.agent(s.hookEvent))
 
 	hs := &http.Server{Addr: cfg.Listen, Handler: headers(mux), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() {
@@ -76,11 +81,60 @@ func Run(ctx context.Context) error {
 		defer cancel()
 		_ = hs.Shutdown(sh)
 	}()
-	log.Printf("Mirante ouvindo em http://%s", cfg.Listen)
-	if err := hs.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	if cfg.TLS {
+		hs.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+		go caHelper(ctx, cfg.Listen)
+		log.Printf("Mirante ouvindo em https://%s", cfg.Listen)
+		err = hs.ListenAndServeTLS(ServerCertPath(), serverKeyPath())
+	} else {
+		log.Printf("Mirante ouvindo em http://%s", cfg.Listen)
+		err = hs.ListenAndServe()
+	}
+	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil
+}
+
+// caProfile and caCert hand out the home-network certificate authority (public data) so a tablet can trust it.
+func caProfile(w http.ResponseWriter, r *http.Request) {
+	b, err := MobileConfig()
+	if err != nil {
+		fail(w, http.StatusNotFound, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "application/x-apple-aspen-config")
+	w.Header().Set("Content-Disposition", `attachment; filename="mirante-ca.mobileconfig"`)
+	w.Write(b)
+}
+
+func caCert(w http.ResponseWriter, r *http.Request) {
+	c, err := readCert(caCertPath())
+	if err != nil {
+		fail(w, http.StatusNotFound, "ainda não há certificado da rede de casa")
+		return
+	}
+	w.Header().Set("Content-Type", "application/x-x509-ca-cert")
+	w.Header().Set("Content-Disposition", `attachment; filename="mirante-ca.crt"`)
+	w.Write(c.Raw)
+}
+
+// caHelper answers plain HTTP on the next port: only the authority's files (a tablet that does not trust it yet
+// cannot open the HTTPS address), and a redirect to HTTPS for everything else.
+func caHelper(ctx context.Context, listen string) {
+	host, port, _ := net.SplitHostPort(listen)
+	p, _ := strconv.Atoi(port)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /mirante-ca.mobileconfig", caProfile)
+	mux.HandleFunc("GET /mirante-ca.crt", caCert)
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://"+net.JoinHostPort(strings.Split(r.Host, ":")[0], port)+"/", http.StatusFound)
+	})
+	hs := &http.Server{Addr: net.JoinHostPort(host, strconv.Itoa(p+1)), Handler: headers(mux), ReadHeaderTimeout: 10 * time.Second}
+	go func() { <-ctx.Done(); _ = hs.Close() }()
+	if err := hs.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Printf("porta do certificado: %v", err)
+	}
 }
 
 func headers(next http.Handler) http.Handler {
@@ -507,16 +561,21 @@ func (s *srv) focusSession(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, 4096, &in) {
 		return
 	}
-	target, tool := "", ""
+	target, kind, value := "", "", in.Session
 	s.h.mu.Lock()
 	for _, a := range s.h.cfg.Agents {
 		m := s.h.machines[a.ID]
-		if time.Since(m.seen) > 15*time.Second {
+		if time.Since(m.seen) > 15*time.Second || in.Session == "" {
 			continue
 		}
 		for _, ss := range m.rep.Sessions {
-			if ss.ID == in.Session && in.Session != "" {
-				target, tool = a.ID, ss.Tool
+			if ss.ID == in.Session {
+				target, kind = a.ID, ss.Tool
+			}
+		}
+		if target == "" {
+			if k, v, ok := s.h.hookTarget(a.ID, in.Session); ok {
+				target, kind, value = a.ID, k, v
 			}
 		}
 	}
@@ -525,7 +584,7 @@ func (s *srv) focusSession(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, "essa sessão não está aberta em nenhum computador")
 		return
 	}
-	if !s.h.enqueue(target, model.Command{Type: "focus", Kind: tool, Value: in.Session}) {
+	if !s.h.enqueue(target, model.Command{Type: "focus", Kind: kind, Value: value}) {
 		fail(w, 503, "o computador não está conectado")
 		return
 	}

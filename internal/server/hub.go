@@ -49,6 +49,8 @@ type ApprovalView struct {
 
 // Hub holds everything the page shows and pushes a fresh snapshot to every open page when something changes.
 type Hub struct {
+	hookSess  map[string]*hookSess
+	questions map[string]question
 	mu        sync.Mutex
 	cfg       *Config
 	stored    *Stored
@@ -68,7 +70,8 @@ type Hub struct {
 
 func NewHub(cfg *Config) *Hub {
 	h := &Hub{cfg: cfg, stored: loadStored(), machines: map[string]*machine{}, approvals: map[string]*pending{},
-		calErr: map[string]string{}, checks: map[string]*checkState{}, subs: map[chan []byte]struct{}{}, dirty: make(chan struct{}, 1), trelloNow: make(chan struct{}, 1)}
+		calErr: map[string]string{}, checks: map[string]*checkState{}, subs: map[chan []byte]struct{}{}, dirty: make(chan struct{}, 1), trelloNow: make(chan struct{}, 1),
+		hookSess: map[string]*hookSess{}, questions: map[string]question{}}
 	for _, a := range cfg.Agents {
 		h.machines[a.ID] = &machine{cfg: a, wake: make(chan struct{}, 1)}
 	}
@@ -409,10 +412,17 @@ func (h *Hub) snapshot() Snapshot {
 		if !online {
 			continue
 		}
-		for _, ss := range m.rep.Sessions {
+		for _, ss := range append(m.rep.Sessions, h.hookSessions(a.ID, now)...) {
 			ss.Machine = a.Name
 			if waiting[ss.ID] {
 				ss.Status = "wait"
+			}
+			if q, ok := h.questions[ss.ID]; ok {
+				if ss.Status == "wait" && now.Sub(q.at) < time.Hour {
+					ss.Question, ss.Options = q.text, q.options
+				} else if ss.Status != "wait" {
+					delete(h.questions, ss.ID)
+				}
 			}
 			s.Sessions = append(s.Sessions, ss)
 		}

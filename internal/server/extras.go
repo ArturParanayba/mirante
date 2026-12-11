@@ -218,79 +218,31 @@ func (h *Hub) checksLoop(ctx context.Context) {
 
 // SetWeather looks the city up in Open-Meteo's geocoding and saves the place.
 func SetWeather(city string) error {
-	c, err := LoadConfig()
+	if _, err := LoadConfig(); err != nil {
+		return err
+	}
+	ps, err := FindPlaces(context.Background(), city)
 	if err != nil {
 		return err
 	}
-	q := url.Values{"name": {city}, "count": {"1"}, "language": {"pt"}, "format": {"json"}}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	b, err := get(ctx, "https://geocoding-api.open-meteo.com/v1/search?"+q.Encode(), nil, 1<<20)
-	if err != nil {
-		return fmt.Errorf("busca da cidade: %w", err)
-	}
-	var r struct {
-		Results []struct {
-			Name      string  `json:"name"`
-			Admin1    string  `json:"admin1"`
-			Country   string  `json:"country"`
-			Latitude  float64 `json:"latitude"`
-			Longitude float64 `json:"longitude"`
-		} `json:"results"`
-	}
-	if json.Unmarshal(b, &r) != nil || len(r.Results) == 0 {
-		return fmt.Errorf("não achei %q: tente o nome da cidade sem o estado", city)
-	}
-	g := r.Results[0]
-	c.Weather = &WeatherCfg{Place: g.Name, Lat: g.Latitude, Lon: g.Longitude}
-	if err := SaveConfig(c); err != nil {
+	g := ps[0]
+	if err := PutWeather(g); err != nil {
 		return err
 	}
-	fmt.Printf("Clima de %s (%s, %s) salvo. Reinicie o servidor: systemctl --user restart mirante-server\n", g.Name, g.Admin1, g.Country)
+	fmt.Printf("Clima de %s (%s, %s) salvo. Reinicie o servidor: systemctl --user restart mirante-server\n", g.Name, g.Region, g.Country)
 	return nil
 }
 
 func AddCheck(name, raw, expect string) error {
-	c, err := LoadConfig()
-	if err != nil {
+	if err := PutCheck(name, raw, expect); err != nil {
 		return err
 	}
-	u, err := url.Parse(raw)
-	if name == "" || len(name) > 30 || err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil {
-		return errors.New("use: mirante server check add NOME https://endereço [texto esperado]")
-	}
-	found := false
-	for i := range c.Checks {
-		if c.Checks[i].Name == name {
-			c.Checks[i], found = CheckCfg{Name: name, URL: raw, Expect: expect}, true
-		}
-	}
-	if !found {
-		c.Checks = append(c.Checks, CheckCfg{Name: name, URL: raw, Expect: expect})
-	}
-	if err := SaveConfig(c); err != nil {
-		return err
-	}
-	fmt.Printf("Serviço %q salvo (%d no total). Reinicie o servidor: systemctl --user restart mirante-server\n", name, len(c.Checks))
+	fmt.Printf("Serviço %q salvo. Reinicie o servidor: systemctl --user restart mirante-server\n", name)
 	return nil
 }
 
 func RemoveCheck(name string) error {
-	c, err := LoadConfig()
-	if err != nil {
-		return err
-	}
-	out := c.Checks[:0]
-	for _, k := range c.Checks {
-		if k.Name != name {
-			out = append(out, k)
-		}
-	}
-	if len(out) == len(c.Checks) {
-		return fmt.Errorf("não há serviço chamado %q", name)
-	}
-	c.Checks = out
-	if err := SaveConfig(c); err != nil {
+	if err := DeleteCheck(name); err != nil {
 		return err
 	}
 	fmt.Printf("Serviço %q removido. Reinicie o servidor: systemctl --user restart mirante-server\n", name)

@@ -61,6 +61,22 @@ type Session struct {
 	LastMsg   string    `json:"lastMsg,omitempty"`
 	Where     string    `json:"where,omitempty"` // terminal | vscode | claude | chatgpt: the app the session runs in
 	Tools     []ToolUse `json:"tools,omitempty"`
+	Question  string    `json:"question,omitempty"` // the question the session is waiting on (AskUserQuestion)
+	Options   []string  `json:"options,omitempty"`
+}
+
+// HookEvent is a change reported by a tool's hook: sessions of tools Mirante cannot read from files, and questions.
+type HookEvent struct {
+	Tool     string   `json:"tool"`
+	Session  string   `json:"session"`
+	Cwd      string   `json:"cwd,omitempty"`
+	Status   string   `json:"status"` // work | wait | done | idle | end
+	Title    string   `json:"title,omitempty"`
+	Msg      string   `json:"msg,omitempty"`
+	TTY      string   `json:"tty,omitempty"`   // the terminal the tool runs in (ttys003)
+	Where    string   `json:"where,omitempty"` // terminal | cursor | vscode ...
+	Question string   `json:"question,omitempty"`
+	Options  []string `json:"options,omitempty"`
 }
 
 type ToolUse struct {

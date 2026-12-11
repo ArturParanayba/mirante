@@ -8,9 +8,11 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/ArturParanayba/mirante/internal/agent"
 	"github.com/ArturParanayba/mirante/internal/server"
+	"github.com/ArturParanayba/mirante/internal/setup"
 )
 
 const usage = `Mirante %s
@@ -27,7 +29,10 @@ const usage = `Mirante %s
   mirante server check rm NOME | ls       remove ou lista os sites vigiados
   mirante pair                      gera um código para parear o iPad (vale 10 min, uma vez)
   mirante agent                     roda o coletor deste computador
-  mirante hook claude|codex         hook PermissionRequest (lê o pedido na entrada padrão)
+  mirante hook claude|codex         gancho de permissão (lê o pedido na entrada padrão)
+  mirante hook gemini|copilot|grok|cursor|antigravity   gancho das sessões dessas ferramentas
+  mirante setup                     abre a página de configuração neste computador
+  mirante sign                      assina o binário no Mac (as permissões sobrevivem às atualizações)
   mirante version
 `
 
@@ -78,8 +83,17 @@ func main() {
 		}
 	case len(a) == 1 && a[0] == "agent":
 		err = run(agent.Run)
-	case len(a) == 2 && a[0] == "hook" && (a[1] == "claude" || a[1] == "codex"):
+	case len(a) == 2 && a[0] == "hook" && (a[1] == "claude" || a[1] == "codex" || agent.IsEventTool(a[1])):
 		os.Exit(agent.Hook(a[1]))
+	case len(a) >= 1 && a[0] == "setup" && (len(a) == 1 || (len(a) == 2 && a[1] == "--no-open")):
+		err = run(func(ctx context.Context) error { return setup.Run(ctx, len(a) == 1) })
+	case len(a) == 1 && a[0] == "sign":
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		err = setup.Sign(ctx, "")
+		cancel()
+		if err == nil {
+			fmt.Println("Assinado com o certificado \"Mirante Local\".")
+		}
 	case len(a) == 1 && a[0] == "version":
 		fmt.Println(agent.Version)
 	default:

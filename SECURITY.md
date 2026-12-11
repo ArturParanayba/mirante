@@ -1,20 +1,27 @@
 # Segurança
 
 O Mirante pode abrir apps, mandar atalhos de teclado e aprovar pedidos de permissão do Claude Code e do Codex.
-Por isso, o desenho parte de quatro regras:
+Por isso, o desenho parte de cinco regras:
 
 1. **Só a sua rede chega ao servidor.** Ele escuta apenas na interface do Tailscale (ou em `127.0.0.1`
-   atrás do `tailscale serve`), nunca em `0.0.0.0`. Cada aparelho ainda precisa de um token de pareamento.
-2. **O painel nunca manda um comando livre.** O iPad envia só o identificador de um botão. O que cada botão
-   executa fica no arquivo de configuração do computador. Pelo iPad só é possível criar botões que abrem um app,
+   atrás do `tailscale serve`) ou, no modo rede de casa, num único endereço privado da rede local; nunca em
+   `0.0.0.0`. Cada aparelho ainda precisa de um token de pareamento. Na rede de casa com HTTPS, o certificado é
+   assinado por uma autoridade criada no próprio servidor; os computadores a aceitam só se a impressão digital
+   bater com a do convite.
+2. **O painel nunca manda um comando livre.** O tablet envia só o identificador de um botão. O que cada botão
+   executa fica no arquivo de configuração do computador. Pelo tablet só é possível criar botões que abrem um app,
    um site ou mandam um atalho de teclado.
-3. **Autorizações são de uso único.** O painel responde "permitir uma vez" ou "negar"; nunca grava uma regra
+3. **A configuração só se faz no próprio computador.** A página `mirante setup` escuta só em `127.0.0.1`, numa porta
+   aleatória, exige a chave de uso único do link, recusa outros endereços (`Host`) e outras origens, e fecha depois
+   de 30 minutos sem uso. Ela também não cria botões de comando, e mostra a mudança exata antes de gravar ganchos
+   nos arquivos das ferramentas de IA.
+4. **Autorizações são de uso único.** O painel responde "permitir uma vez" ou "negar"; nunca grava uma regra
    de "sempre permitir". Sem resposta dentro do prazo, o pedido volta para o terminal.
-4. **Segredos ficam fora do repositório.** Tokens (Trello, Google Agenda, pareamento) ficam em
+5. **Segredos ficam fora do repositório.** Tokens (Trello, Google Agenda, pareamento) ficam em
    `~/.config/mirante/`, com permissão `0600`. O repositório tem só exemplos (`*.example`).
 
 O Mirante não envia telemetria. As únicas chamadas para fora são as que você configurar
-(API do Trello, endereço iCal da agenda, API de uso do Claude).
+(API do Trello, endereço iCal da agenda, API de uso do Claude, clima do Open-Meteo, sites vigiados).
 
 ## Como relatar uma vulnerabilidade
 

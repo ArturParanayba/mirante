@@ -1,111 +1,148 @@
 # Instalação
 
-O Mirante é um executável só (`mirante`), com três papéis:
+O Mirante é um executável só (`mirante`), com quatro papéis:
 
 | Papel | Onde roda | O que faz |
 |---|---|---|
-| `mirante server` | um computador sempre ligado | serve o painel ao iPad e junta os dados |
+| `mirante server` | um computador sempre ligado | serve o painel ao tablet e junta os dados |
 | `mirante agent` | cada computador | envia métricas, sessões, limites e reunião; executa os botões do deck |
-| `mirante hook claude\|codex` | cada computador | leva os pedidos de permissão ao iPad |
+| `mirante hook <ferramenta>` | cada computador | leva ao tablet os pedidos de autorização e as sessões das ferramentas de IA |
+| `mirante setup` | cada computador | a página de configuração (só neste computador) |
 
-## 1. Compilar
-
-```sh
-make build   # bin/mirante-darwin-arm64 e bin/mirante-linux-amd64
-```
-
-## 2. Servidor
+## 1. Instalar
 
 ```sh
-install -m 755 bin/mirante-linux-amd64 ~/.local/bin/mirante
-mirante server init                       # cria ~/.config/mirante/server.json (0600)
-mirante server add-agent linux servidor   # mostra o token deste computador (uma vez só)
-mirante server add-agent mac "Mac mini"
+curl -fsSL https://raw.githubusercontent.com/ArturParanayba/mirante/main/install.sh | sh
 ```
 
-Agendas: para cada uma, rode `mirante server calendar add NOME "#cor"` e cole o endereço secreto no formato iCal
-quando ele pedir (no Google Agenda: Configurações → a agenda → Integrar agenda → Endereço secreto no formato iCal).
-O endereço é lido da entrada padrão para não ficar no histórico do terminal. `mirante server calendar ls` lista as
-agendas sem mostrar os endereços; `mirante server calendar rm NOME` remove. Reinicie o servidor depois.
+O instalador baixa a versão pronta para o computador (Mac Apple Silicon ou Intel, Linux x86-64 ou ARM), confere a
+soma SHA-256, instala em `~/.local/bin/mirante`, assina no Mac (veja [Permissões do Mac](#permissões-do-mac)) e
+abre a página de configuração. Variáveis: `MIRANTE_VERSION=v0.2.0` (uma versão específica), `MIRANTE_DIR` (outra
+pasta), `MIRANTE_NO_SETUP=1` (não abrir a página).
 
-Trello: crie uma chave em trello.com/power-ups/admin (um Power-Up novo → API key), gere o token pelo link "Token"
-ao lado da chave e rode `mirante server trello key` para colar os dois. O quadro e as colunas ficam em `trello`, no
-`server.json` (veja `config/server.example.json`). O servidor escuta só em `127.0.0.1` ou num IP do Tailscale; ele recusa `0.0.0.0`.
+Enquanto o repositório for privado, o instalador baixa pelo `gh` (precisa de `gh auth login` com acesso ao
+repositório). Para compilar você mesmo: `make build` (precisa do Go).
 
-Clima: `mirante server weather "Sua cidade"` procura a cidade no Open-Meteo (sem chave) e guarda a latitude e a
-longitude; a previsão aparece embaixo da data.
+## 2. Página de configuração
 
-Sites vigiados: `mirante server check add NOME https://endereço [texto]` faz o servidor abrir o endereço a cada
-minuto. Fica verde enquanto responde sem erro (e mostra o texto, quando você passa um, como `'"status":"ok"'` de um
-health check); uma falha deixa amarelo, duas seguidas, vermelho. `check ls` lista e `check rm NOME` remove.
+`mirante setup` abre no navegador uma página servida só para este computador (`127.0.0.1`, porta aleatória, chave
+de uso único no link). Ela fecha sozinha depois de 30 minutos sem uso. A primeira tela pergunta o caso:
 
-Publique na sua rede Tailscale, com HTTPS (precisa de "HTTPS Certificates" ligado no painel do Tailscale):
+- **Só tenho este computador:** servidor e coletor aqui, como serviços.
+- **Este é o servidor:** um computador sempre ligado; os outros se ligam a ele com um convite.
+- **Ligar a um servidor:** cole o código de convite gerado no servidor.
 
-```sh
-tailscale serve --bg --https=443 http://127.0.0.1:8787
-```
+Num servidor sem tela (Linux por SSH), rode `mirante setup --no-open`, veja a porta no endereço que ele mostra e
+abra um túnel com a mesma porta dos dois lados: `ssh -L 54321:127.0.0.1:54321 servidor`. Depois abra o endereço
+completo (com a chave) no navegador do seu computador.
 
-Se outra coisa já usa a porta 443 no servidor (um OpenVPN Access Server, por exemplo), use outra: `--https=8443`, e o
-endereço passa a ser `https://servidor.sua-rede.ts.net:8443`.
+Telas do servidor: **Conexão**, **Tablets** (QR code de pareamento), **Computadores** (convites), **Agendas**,
+**Trello** (chave, token e escolha do quadro e das colunas), **Clima**, **Sites vigiados** e **Serviço**. Telas de
+cada computador: **Coletor** (servidor, Docker, GitHub Actions), **Botões do deck**, **Ferramentas de IA**,
+**Permissões do Mac** e **Assinatura do Mac**. Cada mudança no servidor o reinicia sozinha.
 
-Sem HTTPS, use `"listen": "100.x.y.z:8787"` (o IP do Tailscale do servidor) e `"secureCookie": false`. O tráfego
-continua cifrado pelo WireGuard do Tailscale.
+## 3. Conexão
 
-Serviço: copie `deploy/mirante-server.service` para `~/.config/systemd/user/` e rode
-`systemctl --user enable --now mirante-server`.
+**Tailscale (recomendado).** Funciona de qualquer lugar, cifrado, sem abrir nada na internet. Instale o Tailscale no
+servidor e no tablet, na mesma conta, e ligue **HTTPS Certificates** no painel do Tailscale (DNS). A página publica
+o servidor com `tailscale serve` na porta 443 (ou 8443, se a 443 já é usada) e o endereço fica
+`https://servidor.sua-rede.ts.net`.
 
-## 3. Coletor em cada computador
+**Só na rede de casa.** Sem VPN e sem cadastro, mas tablet e computadores precisam estar no mesmo Wi-Fi. O servidor
+escuta num endereço da rede local (reserve esse endereço no roteador, para ele não mudar) e o tablet abre pelo nome
+`computador.local` ou pelo IP.
 
-Crie `~/.config/mirante/agent.json` (modo 0600; veja `config/agent.example.json`) com o endereço do servidor e o
-token do computador. No Mac com o Tailscale em modo userspace, use `"proxy": "socks5://localhost:1055"`.
+- **Com HTTPS (recomendado):** o servidor cria uma autoridade de certificação própria. O tablet a instala uma vez (a
+  tela Tablets mostra um QR code): no iPad, baixe o perfil, instale em Ajustes → Geral → VPN e Gerenciamento de
+  Dispositivo e ligue a confiança em Ajustes → Geral → Sobre → Ajustes de Confiança de Certificados; no Android,
+  instale o certificado em Configurações → Segurança → Criptografia e credenciais → Instalar certificado →
+  Certificado CA. Os outros computadores aceitam o certificado só se ele bater com a impressão digital do convite.
+  O certificado e o perfil são servidos sem HTTPS na porta seguinte (8788), para um tablet que ainda não confia.
+- **Sem HTTPS:** funciona, mas o navegador não deixa o Mirante manter a tela acesa (desligue o bloqueio automático
+  nos ajustes do tablet) e o tráfego só fica protegido pela senha do Wi-Fi.
 
-- Linux: `deploy/mirante-agent.service`.
-- Mac: `deploy/com.mirante.agent.plist` em `~/Library/LaunchAgents/`, depois
-  `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.mirante.agent.plist`.
+## 4. Tablet
 
-Serviços: o coletor resume os containers do Docker quando ele está instalado (desligue com `"docker": false`) e
-mostra a última execução do GitHub Actions dos repositórios em `"ci": ["dono/repositório"]`, usando o `gh` já
-autenticado no computador.
+**iPad:** abra o endereço no Safari, toque em Compartilhar → Adicionar à Tela de Início e abra o Mirante por lá (a
+Tela de Início guarda o acesso separado do Safari). **Android:** abra no Chrome e use o menu ⋮ → Instalar app.
 
-No Mac, o deck e os controles de reunião pedem duas permissões em Ajustes do Sistema → Privacidade e Segurança:
+Para parear, toque em **Parear tablet** na página de configuração e aponte a câmera do tablet para o QR code, ou
+digite o código (vale 10 minutos, uma vez). No terminal do servidor: `mirante pair`.
+
+## 5. Ferramentas de IA
+
+Na tela **Ferramentas de IA**, cada ferramenta mostra a mudança exata no arquivo dela antes de gravar; uma cópia do
+arquivo anterior fica ao lado (`.mirante-bak`).
+
+| Ferramenta | Sessões | Autorizar pelo tablet | Arquivo |
+|---|---|---|---|
+| Claude Code | lidas sozinhas | sim (gancho `PermissionRequest`) | `~/.claude/settings.json` |
+| Codex | lidas sozinhas | sim (gancho `PermissionRequest`) | `~/.codex/hooks.json` |
+| Gemini CLI | pelos ganchos | não | `~/.gemini/settings.json` |
+| GitHub Copilot CLI | pelos ganchos | não | `~/.copilot/hooks/mirante.json` |
+| Grok Build | pelos ganchos | não | `~/.grok/hooks/mirante.json` |
+| Cursor (Agents Window) | pelos ganchos, sem "esperando você" | não | `~/.cursor/hooks.json` |
+| Antigravity (terminal) | pelos ganchos, sem "esperando você" | não | `~/.gemini/config/hooks.json` |
+
+Só o Claude Code e o Codex têm um gancho que roda apenas quando a ferramenta vai pedir permissão e que pode
+responder. Nas outras, o gancho roda antes de toda ação ou o "permitir" dele não dispensa a pergunta; por isso o
+Mirante só acompanha as sessões delas.
+
+- **Codex:** depois de gravar, abra o Codex e aprove o gancho novo em `/hooks`; o Codex só roda ganchos revisados.
+- **Perguntas:** quando o Claude Code faz uma pergunta com opções, ela aparece no tablet (com som); a resposta é
+  dada no computador, e o botão da sessão traz a janela.
+- **Outros modelos no Claude Code:** DeepSeek, Kimi, GLM e outros com API compatível com a da Anthropic rodam dentro
+  do Claude Code (`ANTHROPIC_BASE_URL` e `ANTHROPIC_AUTH_TOKEN`, conforme a documentação de cada um) e aparecem como
+  sessões do Claude Code; os anéis de limite do Claude não valem para eles.
+
+O gancho de autorização espera a resposta do tablet por até `approvalTimeoutSec` (padrão 540 s). Sem resposta, com o
+servidor fora do ar ou sem configuração, ele não responde nada e o pedido segue no terminal, como sem o Mirante. Ele
+só permite uma vez ou nega; nunca grava "sempre permitir". Os ganchos de sessão desistem em 3 segundos e nunca
+seguram a ferramenta.
+
+## Permissões do Mac
+
+O deck, os controles de reunião e o "trazer a janela" pedem, em Ajustes do Sistema → Privacidade e Segurança:
 **Acessibilidade** (atalhos de teclado e Zoom; adicione `~/.local/bin/mirante`) e **Automação** (Google Chrome para o
-Meet; iTerm ou Terminal para trazer a janela de uma sessão). Para ler o estado do microfone no Meet, ligue no Chrome:
+Meet; iTerm ou Terminal para trazer a janela de uma sessão). A tela **Permissões do Mac** mostra o estado de cada uma,
+verificado pelo próprio coletor, e abre o painel certo. Para ler o estado do microfone no Meet, ligue no Chrome:
 Visualizar → Desenvolvedor → Permitir JavaScript de Eventos da Apple.
 
-O macOS amarra essas permissões à assinatura do executável. A assinatura padrão do Go muda a cada versão, então as
-permissões se perdem em toda atualização. Para evitar isso, crie uma vez um certificado próprio de assinatura nas Chaves
-do Mac; o `make build` passa a assinar com ele quando o encontra:
+O macOS amarra essas permissões à assinatura do executável. Por isso o instalador (ou `mirante sign`, ou a tela
+**Assinatura do Mac**) cria uma vez um certificado de assinatura próprio nas Chaves do Mac ("Mirante Local", não
+marcado como confiável) e assina o binário com ele. Depois da primeira versão assinada, conceda as permissões mais
+uma vez; as versões seguintes as mantêm. O `make build` também assina quando encontra o certificado.
+
+## Referência: terminal
+
+Tudo o que a página faz também existe em comandos (veja `mirante` sem argumentos):
 
 ```sh
-cd "$(mktemp -d)" && umask 077
-printf '[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n[dn]\nCN=Mirante Local\n[ext]\nbasicConstraints=critical,CA:false\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=critical,codeSigning\n' > cfg
-/usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 3650 -config cfg
-PW=$(/usr/bin/openssl rand -hex 16)
-/usr/bin/openssl pkcs12 -export -inkey key.pem -in cert.pem -name "Mirante Local" -out id.p12 -passout pass:$PW
-security import id.p12 -k ~/Library/Keychains/login.keychain-db -P "$PW" -T /usr/bin/codesign
-rm -f key.pem id.p12
+mirante server init                          # cria ~/.config/mirante/server.json (0600)
+mirante server add-agent ID NOME             # registra um computador e mostra o token (uma vez só)
+mirante server calendar add NOME "#cor"      # pede o endereço iCal secreto pela entrada padrão
+mirante server calendar rm NOME | ls
+mirante server trello key                    # pede a chave e o token
+mirante server weather "Sua cidade"
+mirante server check add NOME https://endereço [texto]
+mirante server check rm NOME | ls
+mirante pair                                 # código de pareamento do tablet
+mirante sign                                 # assina o binário no Mac
 ```
 
-O certificado não precisa ser marcado como confiável. Depois da primeira versão assinada, conceda as permissões mais uma
-vez; as versões seguintes as mantêm.
+Arquivos: `~/.config/mirante/server.json` (servidor), `~/.config/mirante/agent.json` (coletor; veja
+`config/agent.example.json`), `~/.config/mirante/tls/` (certificados da rede de casa), `~/.local/state/mirante/`
+(aparelhos pareados, histórico dos limites, permissões verificadas pelo coletor). Serviços: `deploy/` tem os modelos
+de systemd (Linux) e LaunchAgent (Mac) que a página instala.
 
-## 4. Parear o iPad
+Com o Tailscale em modo userspace no Mac, o coletor usa `"proxy": "socks5://localhost:1055"` (a página detecta
+sozinha). O quadro do Trello e as colunas ficam em `trello` no `server.json` (veja `config/server.example.json`).
 
-1. Abra o endereço do servidor no Safari e use Compartilhar → Adicionar à Tela de Início.
-2. Abra o Mirante pela Tela de Início.
-3. No servidor, rode `mirante pair` e digite o código (vale 10 minutos, uma vez).
+## Publicar uma versão
 
-## 5. Autorizações do Claude Code e do Codex
-
-Claude Code, em `~/.claude/settings.json`:
-
-```json
-{ "hooks": { "PermissionRequest": [ { "matcher": "*", "hooks": [
-  { "type": "command", "command": "/caminho/para/mirante hook claude", "timeout": 600 } ] } ] } }
+```sh
+git tag v0.2.0 && git push origin v0.2.0
 ```
 
-Codex, em `~/.codex/hooks.json`, o mesmo bloco com `mirante hook codex`.
-
-O hook espera a resposta do iPad por até `approvalTimeoutSec` (padrão 540 s). Sem resposta, com o servidor fora do ar
-ou sem configuração, ele não responde nada e o pedido segue no terminal, como sem o Mirante. Ele só permite uma vez
-ou nega; nunca grava "sempre permitir".
+O GitHub Actions roda os testes, compila os quatro binários e publica a versão com as somas SHA-256
+(`.github/workflows/versoes.yml`).

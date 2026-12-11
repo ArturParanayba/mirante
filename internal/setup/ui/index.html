@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configurar o Mirante</title>
+<style>
+:root{color-scheme:dark;--bg:#06080b;--card:rgba(255,255,255,.045);--hi:rgba(255,255,255,.08);--line:rgba(255,255,255,.09);--ink:#eef0f3;--mute:#8b919c;--dim:#5b616b;--red:#f87171;--amber:#f5b83d;--green:#4ade80;--blue:#60a5fa;--accent:#e07a55}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,system-ui,sans-serif}
+a{color:var(--blue)}
+code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--hi);padding:1px 5px;border-radius:5px}
+.top{display:flex;align-items:center;gap:12px;padding:18px 28px;border-bottom:1px solid var(--line)}
+.top h1{font-size:18px;margin:0;font-weight:700}.top small{color:var(--mute)}
+.top .sp{flex:1}
+.wrap{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:calc(100vh - 66px)}
+nav{border-right:1px solid var(--line);padding:16px 12px}
+nav h6{margin:14px 10px 6px;font-size:11px;letter-spacing:.08em;color:var(--dim)}
+nav button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;color:var(--ink);padding:8px 10px;border-radius:9px;font:inherit;cursor:pointer}
+nav button:hover{background:var(--card)}nav button.on{background:var(--hi);font-weight:650}
+nav i{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}nav i.ok{background:var(--green)}nav i.warn{background:var(--amber)}nav i.bad{background:var(--red)}
+main{padding:26px 34px 60px;max-width:880px}
+h2{font-size:24px;margin:0 0 6px}h3{font-size:16px;margin:22px 0 8px}
+.lead{color:var(--mute);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}
+.roles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.role{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
+.role:hover{border-color:var(--accent)}.role b{display:block;font-size:16px;margin-bottom:6px}.role span{color:var(--mute);font-size:14px}
+label{display:block;margin:10px 0 4px;color:var(--mute);font-size:13px}
+input,select,textarea{width:100%;background:#0d1016;border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:9px 11px;font:inherit}
+textarea{font:13px ui-monospace,Menlo,monospace;min-height:70px}
+input[type=checkbox],input[type=radio]{width:auto;margin-right:8px;accent-color:var(--accent)}
+.row{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.row>*{flex:1;min-width:140px}.row>.n{flex:none;min-width:0}
+.btn{background:var(--hi);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:9px 15px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:rgba(255,255,255,.25)}.btn.go{background:var(--accent);border-color:var(--accent);color:#1a0d07}.btn.red{color:var(--red)}
+.btn:disabled{opacity:.5;cursor:default}
+.list{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.item{display:flex;align-items:center;gap:10px;background:#0d1016;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.item .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.item small{color:var(--mute)}
+.sw{width:12px;height:12px;border-radius:4px;flex:none}
+.pill{font-size:12px;border-radius:99px;padding:2px 9px;background:var(--hi);color:var(--mute);white-space:nowrap}
+.pill.ok{color:var(--green);background:rgba(74,222,128,.1)}.pill.warn{color:var(--amber);background:rgba(245,184,61,.1)}.pill.bad{color:var(--red);background:rgba(248,113,113,.1)}
+.note{color:var(--mute);font-size:13.5px}
+.warn{color:var(--amber)}.err{color:var(--red);min-height:1.4em;margin:8px 0 0}
+.okmsg{color:var(--green);margin:8px 0 0}
+.diff{font:12.5px/1.45 ui-monospace,Menlo,monospace;background:#0a0c10;border:1px solid var(--line);border-radius:10px;padding:10px 0;overflow:auto;max-height:340px;white-space:pre}
+.diff div{padding:0 12px}.diff .a{background:rgba(74,222,128,.12);color:#bbf7d0}.diff .d{background:rgba(248,113,113,.12);color:#fecaca}.diff .e{color:var(--dim)}
+.qr{display:flex;gap:22px;align-items:center;flex-wrap:wrap}.qr img{width:230px;height:230px;border-radius:12px;background:#fff;image-rendering:pixelated}
+.code{font:600 26px ui-monospace,Menlo,monospace;letter-spacing:.06em}
+.inv{word-break:break-all;font:12.5px ui-monospace,Menlo,monospace;background:#0a0c10;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.deck .item{flex-wrap:wrap}.deck .item input,.deck .item select{width:auto;flex:1;min-width:90px;padding:6px 8px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1b1f27;border:1px solid var(--line);border-radius:12px;padding:10px 16px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+@media (max-width:760px){.wrap{grid-template-columns:1fr}nav{border-right:0;border-bottom:1px solid var(--line)}.roles{grid-template-columns:1fr}main{padding:20px}}
+</style>
+</head>
+<body>
+<div class="top"><h1>Mirante</h1><small id="sub">configuração deste computador</small><span class="sp"></span><button class="btn" id="done">Concluir e fechar</button></div>
+<div class="wrap"><nav id="nav"></nav><main id="main"><p class="lead">Carregando…</p></main></div>
+<div class="toast" id="toast" hidden></div>
+<script src="setup.js"></script>
+</body>
+</html>

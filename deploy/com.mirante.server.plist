@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- ~/Library/LaunchAgents/com.mirante.server.plist  (troque CAMINHO_DO_BINARIO e HOME) -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.mirante.server</string>
+  <key>ProgramArguments</key><array><string>CAMINHO_DO_BINARIO</string><string>server</string></array>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:HOME/.local/bin</string></dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardErrorPath</key><string>HOME/Library/Logs/mirante-server.log</string>
+  <key>StandardOutPath</key><string>HOME/Library/Logs/mirante-server.log</string>
+</dict>
+</plist>

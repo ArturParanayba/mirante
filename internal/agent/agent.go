@@ -18,7 +18,8 @@ import (
 	"github.com/ArturParanayba/mirante/internal/model"
 )
 
-const Version = "0.1.0"
+// Version is set at build time (-ldflags "-X github.com/ArturParanayba/mirante/internal/agent.Version=v1.2.3").
+var Version = "dev"
 
 type Agent struct {
 	cfg      *Config
@@ -59,6 +60,7 @@ func Run(ctx context.Context) error {
 	}
 	go a.commands(ctx)
 	go a.servicesLoop(ctx)
+	go checkPerms(ctx)
 	t := time.NewTicker(2 * time.Second)
 	defer t.Stop()
 	fails := 0
@@ -201,6 +203,11 @@ func (a *Agent) exec(ctx context.Context, c model.Command) {
 	if err != nil {
 		res.Msg = err.Error()
 		log.Printf("comando %s: %v", c.Type, err)
+		if e := err.Error(); strings.Contains(e, "(1002)") || strings.Contains(e, "-25211") {
+			notePerm("accessibility")
+		} else if strings.Contains(e, "-1743") {
+			notePerm("Google Chrome")
+		}
 	}
 	_ = a.post(ctx, "/agent/v1/results", res)
 }

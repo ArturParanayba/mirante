@@ -52,6 +52,18 @@ func (a *Agent) focusSession(ctx context.Context, tool, id string) (string, erro
 	if runtime.GOOS != "darwin" {
 		return "", errors.New("trazer a janela só funciona no Mac")
 	}
+	switch tool {
+	case "tty": // a session followed by hooks: the server sends the terminal the hook ran in
+		return focusTerm(ctx, id)
+	case "app": // ... or the app it runs in, from a fixed list
+		if name, ok := focusApps[id]; ok {
+			if err := exec.CommandContext(ctx, "/usr/bin/open", "-a", name).Run(); err != nil {
+				return "", fmt.Errorf("não consegui abrir o %s", name)
+			}
+			return "Abrindo o " + name, nil
+		}
+		return "", errors.New("app desconhecido")
+	}
 	if !sessionIDRe.MatchString(id) {
 		return "", errors.New("sessão inválida")
 	}
@@ -181,12 +193,23 @@ if application "Terminal" is running then
 end if
 return ""`
 
+// focusApps are the apps a hook-followed session may name as where it runs.
+var focusApps = map[string]string{"cursor": "Cursor", "vscode": "Visual Studio Code", "claude": "Claude", "chatgpt": "ChatGPT"}
+
 // focusTTY finds the terminal tab that holds the process and brings it forward (iTerm or Terminal).
 func focusTTY(ctx context.Context, pid int) (string, error) {
 	out, err := exec.CommandContext(ctx, "/bin/ps", "-o", "tty=", "-p", strconv.Itoa(pid)).Output()
 	tty := strings.TrimSpace(string(out))
 	if err != nil || !ttyRe.MatchString(tty) {
 		return "", errors.New("a sessão não está num terminal")
+	}
+	return focusTerm(ctx, tty)
+}
+
+// focusTerm brings forward the iTerm or Terminal tab of a terminal device (ttys003).
+func focusTerm(ctx context.Context, tty string) (string, error) {
+	if !ttyRe.MatchString(tty) {
+		return "", errors.New("terminal inválido")
 	}
 	app, err := osaOut(ctx, fmt.Sprintf(focusITerm, tty))
 	if err != nil {

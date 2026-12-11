@@ -6,6 +6,7 @@ require (
 	github.com/shirou/gopsutil/v4 v4.26.11
 	github.com/teambition/rrule-go v1.8.2
 	golang.org/x/sys v0.50.0
+	rsc.io/qr v0.2.0
 )
 
 require (

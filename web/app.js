@@ -10,10 +10,22 @@ const dur = ms => { ms = Math.max(0, ms); const d = Math.floor(ms / D), h = Math
   return d ? `${d} d ${h} h` : h ? `${h} h ${pad(m)} min` : `${m} min`; };
 const ago = ms => ms < MIN ? 'agora' : ms < H ? `${Math.floor(ms / MIN)} min` : `${Math.floor(ms / H)} h ${pad(Math.floor(ms % H / MIN))}`;
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-const ICON = {
-  claude: '<svg viewBox="0 0 24 24" width="18" height="18" aria-label="Claude"><g stroke="#e07a55" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></g></svg>',
-  codex: '<svg viewBox="0 0 24 24" width="18" height="18" aria-label="Codex"><g fill="none" stroke="#e8eaee" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></g></svg>'
+// AI tools: name, short name and color. Tools Mirante does not know show with their id and a neutral color.
+const TOOLS = {
+  claude: { name: 'Claude Code', short: 'Claude', color: '#e07a55' },
+  codex: { name: 'Codex', short: 'Codex', color: '#e8eaee' },
+  gemini: { name: 'Gemini CLI', short: 'Gemini', color: '#60a5fa' },
+  copilot: { name: 'Copilot CLI', short: 'Copilot', color: '#c084fc' },
+  grok: { name: 'Grok Build', short: 'Grok', color: '#cbd5e1' },
+  cursor: { name: 'Cursor', short: 'Cursor', color: '#2dd4bf' },
+  antigravity: { name: 'Antigravity', short: 'Antigravity', color: '#4ade80' }
 };
+const toolOf = t => TOOLS[t] || { name: String(t || 'IA'), short: String(t || 'IA'), color: '#8b919c' };
+const ICON = new Proxy({
+  claude: '<svg viewBox="0 0 24 24" width="18" height="18" aria-label="Claude"><g stroke="#e07a55" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></g></svg>',
+  codex: '<svg viewBox="0 0 24 24" width="18" height="18" aria-label="Codex"><g fill="none" stroke="#e8eaee" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></g></svg>',
+  gemini: '<svg viewBox="0 0 24 24" width="18" height="18" aria-label="Gemini"><path fill="#60a5fa" d="M12 2c.6 5.4 4.6 9.4 10 10-5.4.6-9.4 4.6-10 10-.6-5.4-4.6-9.4-10-10 5.4-.6 9.4-4.6 10-10z"/></svg>'
+}, { get: (o, k) => o[k] || `<svg viewBox="0 0 24 24" width="18" height="18" aria-label="${esc(toolOf(k).short)}"><rect x="2.5" y="2.5" width="19" height="19" rx="6" fill="none" stroke="${toolOf(k).color}" stroke-width="2"/><text x="12" y="16.3" text-anchor="middle" font-size="11" font-weight="800" font-family="system-ui" fill="${toolOf(k).color}">${esc(toolOf(k).short[0].toUpperCase())}</text></svg>` });
 const t0 = Date.now();
 const DEMO = location.protocol === 'file:' || new URLSearchParams(location.search).has('demo');
 let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -95,6 +107,7 @@ PCS.forEach((p, k) => {
 const elapsed = L => Math.min(1, Math.max(0, (L.win - L.reset) / L.win));
 const last = a => a[a.length - 1];
 const topUse = who => { const l = LIMITS.filter(L => L.who === who); return l.length ? Math.max(...l.map(L => L.used)) + '%' : '—'; };
+const limitTools = () => [...new Set(LIMITS.map(L => L.who))];
 const planOf = who => (LIMITS.find(L => L.who === who && L.plan) || {}).plan || '';
 let OFFLINE = false, ERRS = [];
 const kb = v => v >= 1024 ? `${br((v / 1024).toFixed(1))} MB/s` : `${Math.round(v)} KB/s`;
@@ -133,8 +146,8 @@ function clock() {
 }
 function status() {
   const n = APPROVALS.length;
-  $('status').innerHTML = (OFFLINE ? '<span class="w off">sem conexão com o servidor</span>' : '') + PCS.map(p => `<span><i class="dot on${p.online ? '' : ' off'}"></i>${esc(p.nm)}</span>`).join('') +
-    `<span>Claude <b>${topUse('claude')}</b></span><span>Codex <b>${topUse('codex')}</b></span>` + (MEET.on ? `<span style="color:${MEET.mic === false ? 'var(--red)' : 'var(--green)'};font-weight:700">${MEET.mic === false ? 'Mic mudo' : MEET.mic ? 'Mic ligado' : 'Em reunião'}</span>` : '') + (n ? `<span class="w">${n} aguardando</span>` : '') +
+  $('status').innerHTML = (OFFLINE ? '<span class="w off">sem conexão com o servidor · confira o Wi-Fi e a VPN deste tablet</span>' : '') + PCS.map(p => `<span><i class="dot on${p.online ? '' : ' off'}"></i>${esc(p.nm)}</span>`).join('') +
+    limitTools().map(w => `<span>${esc(toolOf(w).short)} <b>${topUse(w)}</b></span>`).join('') + (MEET.on ? `<span style="color:${MEET.mic === false ? 'var(--red)' : 'var(--green)'};font-weight:700">${MEET.mic === false ? 'Mic mudo' : MEET.mic ? 'Mic ligado' : 'Em reunião'}</span>` : '') + (n ? `<span class="w">${n} aguardando</span>` : '') +
     `<button class="gear" data-set aria-label="Ajustes: sons e modo noite"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>`;
 }
 const dayKey = d => { const a = new Date(d); a.setHours(0, 0, 0, 0); return +a; };
@@ -216,13 +229,13 @@ function sessions() {
   $('jump').innerHTML = next ? `<button class="jump" data-focus="${esc(next.id)}" aria-label="Abrir ${esc(next.proj)} no Mac">Ir para ${esc(next.proj)}<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg></button>` : '';
   $('sessions').innerHTML = (list.length ? '' : '<div class="idle-ap">Nenhuma sessão aberta</div>') + list.map(s => `<button class="ss tap ${s.st}" data-ss="${esc(s.id)}">
       <i class="dot" style="background:${ST[s.st][1]}"></i>${ICON[s.tool]}
-      <span class="p">${esc(s.proj)}<small>${esc(s.pc)} · ${ST[s.st][0]}</small></span>
+      <span class="p">${esc(s.proj)}<small>${esc(s.pc)} · ${s.question ? 'pergunta para você' : ST[s.st][0]}</small></span>
       <span class="a num" style="color:${s.st === 'idle' ? 'var(--mute)' : ST[s.st][1]}">${ago(s.since)}</span></button>`).join('');
 }
 function ring(L) {
   // Dois arcos que começam no topo e andam no sentido do relógio: o grosso e colorido é o uso;
   // o fino por dentro é quanto da janela já passou. Colorido menor que o fino = sobrando.
-  const c = L.who === 'claude' ? 'var(--claude)' : 'var(--codex)';
+  const c = toolOf(L.who).color;
   const arc = (r, f, stroke, w) => {
     f = Math.max(0, Math.min(1, f)); if (f <= 0) return '';
     const C = 2 * Math.PI * r;
@@ -243,12 +256,12 @@ function limits() {
   $('limits').innerHTML = LIMITS.map((L, i) => {
     const [t, c] = pace(L);
     return `<button class="tap" data-lim="${L.who}"><div class="g">${ring(L)}<div class="pv num">${L.used}<span>%</span></div></div>
-      <div class="k">${L.who === 'claude' ? 'Claude' : 'Codex'} · ${L.k}</div><div class="rs num">${resetAt(L)} · em ${dur(L.reset)}</div>
+      <div class="k">${esc(toolOf(L.who).short)} · ${L.k}</div><div class="rs num">${resetAt(L)} · em ${dur(L.reset)}</div>
       <div class="pace" style="color:${c}">${t}</div></button>`;
   }).join('');
   const at = Math.max(0, ...LIMITS.map(L => L.at || 0));
   $('upd').textContent = !LIMITS.length ? 'sem dados ainda' : Date.now() - at < MIN ? 'atualizado agora' : 'atualizado há ' + ago(Date.now() - at);
-  $('brand').innerHTML = ['claude', 'codex'].filter(w => LIMITS.some(L => L.who === w)).map(w => `<span><b${w === 'claude' ? ' style="color:var(--claude)"' : ''}>${w === 'claude' ? 'Claude' : 'Codex'}</b> ${esc(planOf(w))}</span>`).join('');
+  $('brand').innerHTML = limitTools().map(w => `<span><b style="color:${toolOf(w).color}">${esc(toolOf(w).short)}</b> ${esc(planOf(w))}</span>`).join('');
 }
 function pcs() {
   $('pcs').innerHTML = PCS.map((p, i) => `<button class="card pc tap" data-pc="${i}"><div class="nm"><i class="dot on${p.online ? '' : ' off'}"></i>${esc(p.nm)}<span class="more">›</span></div>
@@ -317,7 +330,7 @@ function apSheet(i) {
     <div class="cmd">${esc(a.cmd)}</div>
     <div class="foot"><button class="btn ghost" data-ss="${esc(a.session)}">Ver sessão</button><span style="margin-right:auto"></span>
       <button class="btn deny" data-dec="0" data-i="${i}">Negar</button><button class="btn allow" data-dec="1" data-i="${i}">Permitir uma vez</button></div>
-    <h5>O QUE ${a.tool === 'claude' ? 'O CLAUDE' : 'O CODEX'} ESTAVA FAZENDO</h5><div class="msg">${esc(a.said)}</div>
+    <h5>O QUE ${esc(toolOf(a.tool).short.toUpperCase())} ESTAVA FAZENDO</h5><div class="msg">${esc(a.said)}</div>
     <div class="grid2" style="margin-top:14px"><div class="box"><dl class="kv"><dt>Ferramenta</dt><dd>${esc(a.kind)}</dd><dt>Pasta</dt><dd>${esc(a.cwd)}</dd><dt>Computador</dt><dd>${esc(a.pc)}</dd></dl></div>
       <div class="box"><h5 style="margin-top:0">PEDIDO COMPLETO</h5><pre class="cmd" style="font-size:13px">${esc(JSON.stringify(a.input, null, 2))}</pre></div></div>
     ${others.length ? `<h5>OUTROS NA FILA</h5>${others.map(o => `<button class="ss tap wait" data-ap="${APPROVALS.indexOf(o)}"><i class="dot" style="background:var(--red)"></i>${ICON[o.tool]}
@@ -326,8 +339,9 @@ function apSheet(i) {
 function ssSheet(p) {
   const s = SESSIONS.find(x => x.id === p); if (!s) return null;
   const ap = APPROVALS.findIndex(a => a.session === p), ctx = s.ctx[1] ? s.ctx[0] / s.ctx[1] * 100 : 0;
-  return { html: `<div class="who">${ICON[s.tool]}${s.tool === 'claude' ? 'Claude Code' : 'Codex'}<span class="chip">${esc(s.pc)}</span></div>
+  return { html: `<div class="who">${ICON[s.tool]}${esc(toolOf(s.tool).name)}<span class="chip">${esc(s.pc)}</span></div>
     <h3>${esc(s.proj)}</h3><p class="lead" style="color:${ST[s.st][1]}">${cap(ST[s.st][0])} · última atividade ${s.since < MIN ? 'agora' : 'há ' + dur(s.since)}</p>${s.title && s.title !== s.proj ? `<p class="lead" style="margin-top:-6px">${esc(s.title)}</p>` : ''}
+    ${s.question ? `<div class="box qbox"><h5 style="margin-top:0">PERGUNTA ESPERANDO VOCÊ</h5><p>${esc(s.question)}</p>${s.options.length ? `<ul class="qopts">${s.options.map(o => `<li>${esc(o)}</li>`).join('')}</ul>` : ''}<small>Responda no computador: traga a janela pelo botão abaixo.</small></div>` : ''}
     <div class="foot" style="margin:0 0 14px">${ap >= 0 ? `<button class="btn allow" data-ap="${ap}">Ver pedido de autorização</button>` : ''}${focusBtn(s, ap >= 0 ? 'btn ghost' : 'btn allow')}${onMac(s) ? '' : `<small>A sessão roda no ${esc(s.pc)}; trazer a janela só funciona no Mac.</small>`}</div>
     <h5 style="margin-top:0">ÚLTIMA MENSAGEM</h5><div class="msg">${esc(s.msg || '—')}</div>
     <div class="grid2" style="margin-top:14px"><div class="box"><dl class="kv"><dt>Modelo</dt><dd>${esc(s.model)}</dd><dt>Começou</dt><dd>${s.start ? 'há ' + dur(s.start) : '—'}</dd>
@@ -337,7 +351,7 @@ function ssSheet(p) {
     <div class="box"><h5 style="margin-top:0">FERRAMENTAS RECENTES</h5><ul class="tl">${s.tools.length ? '' : '<li><span>—</span></li>'}${s.tools.map(([m, t, d]) => `<li><span>há ${m} min</span><b>${esc(t)}</b><code>${esc(d)}</code></li>`).join('')}</ul></div></div>` };
 }
 function limSheet(who) {
-  const Ls = LIMITS.filter(L => L.who === who), name = who === 'claude' ? 'Claude' : 'Codex';
+  const Ls = LIMITS.filter(L => L.who === who), name = toolOf(who).short;
   return { html: `<div class="who">${ICON[who]}Plano ${esc(planOf(who))}</div><h3>Limites do ${name}</h3>
     <p class="lead">A linha tracejada branca é o ritmo que gasta tudo exatamente no reset; a colorida tracejada é a projeção do seu ritmo atual.</p>
     <div class="figs">${Ls.map((L, i) => { const [t, c, rate, full] = pace(L), e = elapsed(L);
@@ -348,11 +362,11 @@ function limSheet(who) {
         <div class="stat"><span>Tempo de janela</span><b class="num">${Math.round(e * 100)}%</b></div>
         <div class="stat"><span>Projeção</span><b style="color:${c};font-size:15px;white-space:normal">${full < L.reset ? 'esgota em ' + dur(full) : 'sobra ' + Math.round(100 - L.used - rate * L.reset) + '% no reset'}</b></div></div></div>`; }).join('')}</div>`,
     after: () => Ls.forEach((L, i) => {
-      const e = Math.max(elapsed(L), .001), fx = L.used / e, cc = who === 'claude' ? '#e07a55' : '#e8eaee';
+      const e = Math.max(elapsed(L), .001), fx = L.used / e, cc = toolOf(who).color;
       const end = fx > 100 ? [e * 100 / L.used, 100] : [1, fx];
       chart($('lf' + i), { ymax: 100, yfmt: v => v + '%', xl: [[0, 'início'], ...(e > .14 && e < .86 ? [[e, 'agora']] : []), [1, 'reset']],
         series: [{ pts: [[0, 0], [1, 100]], c: 'rgba(255,255,255,.35)', dash: 1, wd: 1.5 }, { pts: [[e, L.used], end], c: cc, dash: 1, wd: 1.5 },
-          { pts: L.hist, c: cc, fill: who === 'claude' ? 'rgba(224,122,85,.15)' : 'rgba(232,234,238,.1)' }], marks: [[e, L.used, cc]] });
+          { pts: L.hist, c: cc, fill: cc + '26' }], marks: [[e, L.used, cc]] });
     }) };
 }
 function pcSheet(i) {
@@ -499,7 +513,7 @@ function tcSheet(id) {
     <h3>${esc(c.n)}</h3><p class="lead">Lista ${esc(c.list)}${c.due ? ` · prazo ${esc(full)} <span class="due ${dueCls(c.due)}" style="margin:0 0 0 6px">${esc(dueTxt(c.due))}</span>` : ''}</p>
     <div class="box desc">${c.desc ? md(c.desc) : '<span style="color:var(--mute)">Sem descrição</span>'}</div>
     <h5>MOVER PARA</h5><div class="foot" style="margin:0;flex-wrap:wrap">${MOVE_TO.filter(l => l !== c.list).map(l => `<button class="btn ghost" data-mv="${esc(l)}" data-id="${c.id}">${esc(l)}</button>`).join('')}</div>
-    <div class="foot"><a href="${esc(c.url)}" target="_blank" rel="noopener">Abrir no Trello aqui no iPad</a><span style="margin-right:auto"></span><button class="btn allow" data-otr="${c.id}">Abrir no Mac</button></div>` };
+    <div class="foot"><a href="${esc(c.url)}" target="_blank" rel="noopener">Abrir no Trello aqui no tablet</a><span style="margin-right:auto"></span><button class="btn allow" data-otr="${c.id}">Abrir no Mac</button></div>` };
 }
 document.addEventListener('change', e => { if (e.target.id === 'tcol4') { tcol4 = e.target.value; renderTrello(); } });
 
@@ -574,7 +588,7 @@ function tileSheet(id) {
   return { html: `<div class="who" style="color:${esc(b.c)}"><i data-lucide="${esc(b.i)}"></i>${KIND[b.k]}</div><h3>${esc(b.l)}</h3><p class="lead">Executa no ${esc(pcName(b))}</p>
     <div class="box"><dl class="kv"><dt>Tipo</dt><dd>${KIND[b.k]}</dd><dt>${b.k === 'app' ? 'App' : b.k === 'url' ? 'Endereço' : b.k === 'keys' ? 'Teclas' : 'Ação'}</dt><dd>${esc(b.t)}</dd>
       <dt>Computador</dt><dd>${esc(pcName(b))}</dd><dt>Aba</dt><dd>${esc((TABS.find(t => t[0] === b.tab) || ['', ''])[1])}</dd></dl></div>
-    ${b.k === 'cmd' ? '<p class="note" style="margin-top:14px">O comando fica guardado no computador. O iPad só envia o identificador do botão, então ninguém consegue mandar um comando novo pelo painel.</p>' : ''}
+    ${b.k === 'cmd' ? '<p class="note" style="margin-top:14px">O comando fica guardado no computador. O tablet só envia o identificador do botão, então ninguém consegue mandar um comando novo pelo painel.</p>' : ''}
     <div class="foot">${mine ? `<button class="btn deny" data-del="${esc(id)}">Remover botão</button>` : '<small>Botão padrão: muda no arquivo de configuração do computador</small>'}
       <span style="margin-right:auto"></span><button class="btn allow" data-fire="${esc(id)}">Executar agora</button></div>`, after: icons };
 }
@@ -589,7 +603,7 @@ function addSheet() {
       <label for="nb-app" id="w-app">App<select id="nb-app">${opt(APPS)}</select></label>
       <label for="nb-url" id="w-url" hidden>Endereço<input id="nb-url" type="url" inputmode="url" placeholder="https://"></label>
       <label for="nb-keys" id="w-keys" hidden>Teclas<input id="nb-keys" placeholder="Ex.: ⌘ ⇧ 5 ou cmd+shift+5"></label>
-    </div><p class="note">Comandos e scripts não podem ser criados pelo iPad: eles ficam no arquivo de configuração do computador, para que o painel nunca vire uma porta para rodar qualquer coisa.</p>
+    </div><p class="note">Comandos e scripts não podem ser criados pelo tablet: eles ficam no arquivo de configuração do computador, para que o painel nunca vire uma porta para rodar qualquer coisa.</p>
     <div class="foot" style="margin:0"><span style="margin-right:auto"></span><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn allow" type="submit">Adicionar</button></div></form>`,
     after: () => { const k = $('nb-kind'); const sync = () => ['app', 'url', 'keys'].forEach(x => { $('w-' + x).hidden = k.value !== x; }); k.onchange = sync; sync(); $('nb-name').focus(); } };
 }
@@ -685,10 +699,10 @@ function svSheet(key) {
       <dt>Lido</dt><dd>${Date.now() - s.at < MIN ? 'agora' : 'há ' + ago(Date.now() - s.at)}</dd>${s.url && s.kind !== 'docker' ? `<dt>Endereço</dt><dd>${esc(s.url.replace(/^https?:\/\//, ''))}</dd>` : ''}</dl></div>
     ${(s.items || []).length ? `<h5>${s.kind === 'docker' ? 'CONTAINERS' : 'ÚLTIMA EXECUÇÃO'}</h5><div class="svitems">${s.items.map(it => `<div><i class="dot" style="background:${SVC[it.state] ? SVC[it.state][0] : 'var(--dim)'}"></i><b>${esc(it.name)}</b><small>${esc(it.detail)}</small></div>`).join('')}</div>` : ''}
     ${s.kind === 'docker' ? '<p class="note" style="margin-top:14px">Mostra os containers rodando e os que pararam com erro nas últimas 24 horas.</p>' : ''}
-    ${s.url && s.kind !== 'docker' ? `<div class="foot"><a href="${esc(s.url)}" target="_blank" rel="noopener">Abrir aqui no iPad</a><span style="margin-right:auto"></span>${s.kind === 'ci' ? `<button class="btn allow" data-svopen="${esc(s.key)}">Abrir no Mac</button>` : ''}</div>` : ''}` };
+    ${s.url && s.kind !== 'docker' ? `<div class="foot"><a href="${esc(s.url)}" target="_blank" rel="noopener">Abrir aqui no tablet</a><span style="margin-right:auto"></span>${s.kind === 'ci' ? `<button class="btn allow" data-svopen="${esc(s.key)}">Abrir no Mac</button>` : ''}</div>` : ''}` };
 }
 
-/* ---------- sounds, flash and preferences (kept on this iPad) ---------- */
+/* ---------- sounds, flash and preferences (kept on this tablet) ---------- */
 const PREFS_SLOT = 'mirante.prefs.v1';
 const PREF = Object.assign({ snd: true, sndDone: true, sndMeet: true, sndSvc: true, night: true, nFrom: '22:00', nTo: '07:00', idle: 0 }, (() => { try { return JSON.parse(localStorage.getItem(PREFS_SLOT) || '{}'); } catch (e) { return {}; } })());
 const savePref = () => { try { localStorage.setItem(PREFS_SLOT, JSON.stringify(PREF)); } catch (e) {} };
@@ -720,11 +734,13 @@ function flash(color) {
 }
 let primed = false, doneAt = 0;
 const seenAp = new Map(), prevSt = new Map(), prevSvc = new Map(), meetWarned = new Set();
+const seenQ = new Set();
 function notify() {                                            // compares the new snapshot with the last one
   const now = Date.now();
   APPROVALS.forEach(a => { if (!seenAp.has(a.id)) { seenAp.set(a.id, { at: now, again: false }); if (primed) { if (PREF.snd) play('ap'); flash(); wakeUp(); } } });
   for (const id of [...seenAp.keys()]) if (!APPROVALS.some(a => a.id === id)) seenAp.delete(id);
   SESSIONS.forEach(s => {
+    if (s.question && !seenQ.has(s.id + s.question)) { seenQ.add(s.id + s.question); if (primed) { if (PREF.snd) play('ap'); flash(); wakeUp(); toast(`${s.proj}: ${s.question}`); } }
     if (primed && prevSt.get(s.id) === 'work' && s.st === 'done' && now - doneAt > 8000) { doneAt = now; if (PREF.sndDone) play('done'); flash('rgba(96,165,250,.8)'); }
     prevSt.set(s.id, s.st);
   });
@@ -787,25 +803,28 @@ function nightTick(force) {
 }
 
 /* ---------- settings sheet ---------- */
+const ANDROID = /Android/i.test(navigator.userAgent);
+const IOS = /iPad|iPhone/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && 'ontouchend' in document);
 const STANDALONE = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
 function setSheet() {
   const ck = (k, t, sub) => `<label class="pref"><span>${t}${sub ? `<small>${sub}</small>` : ''}</span><input type="checkbox" data-pref="${k}"${PREF[k] ? ' checked' : ''}></label>`;
   const times = Array.from({ length: 48 }, (_, i) => pad(Math.floor(i / 2)) + ':' + (i % 2 ? '30' : '00'));
   const sel = (k, arr) => `<select data-pref="${k}">${arr.map(([v, n]) => `<option value="${v}"${String(PREF[k]) === String(v) ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
-  return { html: `<div class="who">Ajustes deste iPad</div><h3>Avisos e modo noite</h3>
-    ${STANDALONE ? '' : `<div class="box hint"><b>Instale na Tela de Início</b><p>No Safari, toque em <b>Compartilhar</b> (o quadrado com a seta, ao lado do endereço) e depois em <b>Adicionar à Tela de Início</b>. O Mirante abre em tela cheia, sem as barras do Safari. Na primeira vez ele pede um novo pareamento: rode <code>mirante pair</code> no servidor.</p></div>`}
+  return { html: `<div class="who">Ajustes deste tablet</div><h3>Avisos e modo noite</h3>
+    ${STANDALONE ? '' : ANDROID ? `<div class="box hint"><b>Instale como app</b><p>No Chrome, toque no menu <b>⋮</b> e em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>). O Mirante abre em tela cheia, sem as barras do navegador.</p></div>` : `<div class="box hint"><b>Instale na Tela de Início</b><p>No Safari, toque em <b>Compartilhar</b> (o quadrado com a seta, ao lado do endereço) e depois em <b>Adicionar à Tela de Início</b>. O Mirante abre em tela cheia, sem as barras do Safari. Na primeira vez ele pede um novo pareamento: gere um código na página de configuração (<code>mirante setup</code>) ou com <code>mirante pair</code> no servidor.</p></div>`}
+    ${window.isSecureContext ? '' : `<div class="box hint"><b>A tela não fica acesa sozinha</b><p>Sem HTTPS o navegador não deixa o Mirante manter a tela ligada. Desligue o bloqueio automático nos ajustes do tablet (no iPad: Ajustes → Tela e Brilho → Bloqueio Automático → Nunca).</p></div>`}
     <h5>SONS</h5><div class="box prefs">
       ${ck('snd', 'Pedido de autorização', 'toca, pisca a tela e repete depois de 2 minutos')}
       ${ck('sndDone', 'Sessão terminou', 'quando o Claude ou o Codex param e é a sua vez')}
       ${ck('sndMeet', 'Reunião começando', '2 minutos antes de cada compromisso')}
       ${ck('sndSvc', 'Serviço com problema', 'quando um site, o CI ou um container cai')}
-      <div class="foot" style="margin:6px 0 0"><small>O iPad só toca som depois de um toque na tela, e não toca com o Mirante fechado ou a tela bloqueada.</small><button class="btn ghost" data-test>Testar som</button></div></div>
+      <div class="foot" style="margin:6px 0 0"><small>O tablet só toca som depois de um toque na tela, e não toca com o Mirante fechado ou a tela bloqueada.</small><button class="btn ghost" data-test>Testar som</button></div></div>
     <h5>MODO NOITE</h5><div class="box prefs">
       ${ck('night', 'Relógio escuro à noite', 'some sozinho com pedido de autorização, reunião ou um toque')}
       <label class="pref"><span>Das</span>${sel('nFrom', times.map(t => [t, t]))}</label>
       <label class="pref"><span>Até</span>${sel('nTo', times.map(t => [t, t]))}</label>
       <label class="pref"><span>Também de dia, sem uso por<small>o painel fica escuro até alguém tocar</small></span>${sel('idle', [[0, 'nunca'], [15, '15 min'], [30, '30 min'], [60, '1 hora'], [120, '2 horas']])}</label>
-      <div class="foot" style="margin:6px 0 0"><small>O brilho da tela continua o mesmo: o iPad não deixa uma página mudar o brilho.</small><button class="btn ghost" data-nightnow>Ver agora</button></div></div>` };
+      <div class="foot" style="margin:6px 0 0"><small>O brilho da tela continua o mesmo: o tablet não deixa uma página mudar o brilho.</small><button class="btn ghost" data-nightnow>Ver agora</button></div></div>` };
 }
 document.addEventListener('change', e => {
   const k = e.target.dataset && e.target.dataset.pref; if (!k) return;
@@ -893,7 +912,7 @@ function apply(s) {
     said: a.said || '—', session: a.session, exp: T(a.expiresAt), left: Math.max(0, Math.round((T(a.expiresAt) - now) / 1000)) }));
   SESSIONS = s.sessions.map(x => ({ id: x.id, tool: x.tool, proj: x.project, title: x.title || '', pc: x.machine, st: x.status, since: Math.max(0, now - T(x.lastAt)),
     start: x.startedAt ? Math.max(0, now - T(x.startedAt)) : 0, model: x.model || '—', tok: fmtTok(x.tokens), ctx: [Math.round((x.ctxUsed || 0) / 1000), Math.round((x.ctxMax || 0) / 1000)],
-    branch: x.branch || '—', cwd: x.cwd, msg: x.lastMsg || '', where: x.where || '', tools: (x.tools || []).map(u => [Math.max(0, Math.round((now - T(u.at)) / MIN)), u.name, u.detail || '']) }));
+    branch: x.branch || '—', cwd: x.cwd, msg: x.lastMsg || '', where: x.where || '', question: x.question || '', options: x.options || [], tools: (x.tools || []).map(u => [Math.max(0, Math.round((now - T(u.at)) / MIN)), u.name, u.detail || '']) }));
   LIMITS = s.limits.map(L => {
     const win = L.windowSec * 1000, end = T(L.resetsAt), start = end - win, reset = Math.max(0, end - now);
     const x = { who: L.tool, k: L.label, used: Math.round(L.used), win, reset, plan: L.plan || '', at: T(L.at) };
@@ -930,7 +949,8 @@ function apply(s) {
   WX = s.weather || null;
   SERVICES = (s.services || []).map(x => Object.assign({}, x, { at: T(x.at), since: x.since ? T(x.since) : 0 }));
   ERRS = s.errors || [];
-  $('sample').textContent = ERRS.length ? ERRS.join(' · ') : '';
+  const net = ERRS.length && ERRS.every(e => /sem conexão/.test(e));
+  $('sample').textContent = ERRS.length ? (net ? 'O servidor está sem internet (agendas, Trello e clima voltam sozinhos): ' : '') + ERRS.join(' · ') : '';
   $('sample').hidden = !ERRS.length;
   const ek = ERRS.join('|'); if (ek && ek !== errKey) toast(ERRS[0]); errKey = ek;
   render(); deckMeet(); notify();
@@ -940,12 +960,19 @@ function apply(s) {
 
 function showPair() {
   $('pair').hidden = false;
-  $('pairf').onsubmit = e => {
-    e.preventDefault(); $('pair-err').textContent = '';
-    api('POST', 'api/pair', { code: $('pair-code').value, name: $('pair-name').value }).then(() => location.reload()).catch(err => { $('pair-err').textContent = err.message; });
-  };
+  const send = () => api('POST', 'api/pair', { code: $('pair-code').value, name: $('pair-name').value }).then(() => location.reload()).catch(err => { $('pair-err').textContent = err.message; });
+  $('pairf').onsubmit = e => { e.preventDefault(); $('pair-err').textContent = ''; send(); };
+  if (ANDROID) $('pair-name').value = 'Tablet Android';
+  if (PAIR_CODE) {
+    $('pair-code').value = PAIR_CODE;
+    // the iPad's Home Screen app keeps its own access, apart from Safari: there, keep the code for the app
+    if (IOS && !STANDALONE) { $('pair-hint').hidden = false; $('pair-hint').innerHTML = `Primeiro instale o Mirante: toque em <b>Compartilhar</b> e em <b>Adicionar à Tela de Início</b>. Depois abra o Mirante pela Tela de Início e digite o código <b>${esc(PAIR_CODE)}</b> (vale 10 minutos). Para usar só no Safari, toque em Parear.`; }
+    else send();
+  }
   $('pair-code').focus();
 }
+const PAIR_CODE = (location.hash.match(/^#pair=([a-z0-9-]{4,12})$/i) || [])[1] || '';
+if (PAIR_CODE) history.replaceState(null, '', location.pathname + location.search);
 
 let es = null;
 async function connect() {

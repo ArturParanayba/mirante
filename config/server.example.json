@@ -1,5 +1,7 @@
 {
   "listen": "127.0.0.1:8787",
+  "mode": "tailscale",
+  "publicUrl": "https://servidor.sua-rede.ts.net",
   "secureCookie": true,
   "approvalTimeoutSec": 540,
   "linksMachine": "mac",

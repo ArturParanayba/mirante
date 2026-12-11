@@ -21,6 +21,10 @@ func Hook(tool string) int {
 	if err != nil {
 		return 0
 	}
+	if IsEventTool(tool) {
+		eventHook(tool, raw)
+		return 0
+	}
 	var in struct {
 		SessionID      string          `json:"session_id"`
 		TranscriptPath string          `json:"transcript_path"`
@@ -28,7 +32,11 @@ func Hook(tool string) int {
 		ToolName       string          `json:"tool_name"`
 		ToolInput      json.RawMessage `json:"tool_input"`
 	}
-	if json.Unmarshal(raw, &in) != nil || in.ToolName == "AskUserQuestion" || in.ToolName == "ExitPlanMode" {
+	if json.Unmarshal(raw, &in) != nil || in.ToolName == "ExitPlanMode" {
+		return 0
+	}
+	if in.ToolName == "AskUserQuestion" {
+		questionEvent(tool, in.SessionID, in.ToolInput)
 		return 0
 	}
 	cfg, err := LoadConfig()

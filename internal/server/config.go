@@ -2,6 +2,7 @@ package server
 
 import (
 	"bufio"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base32"
@@ -9,11 +10,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
+	"time"
 )
 
 // Config is ~/.config/mirante/server.json. It holds secrets (agent token hashes, calendar addresses, the Trello
@@ -28,6 +28,9 @@ type Config struct {
 	Trello             *TrelloCfg    `json:"trello,omitempty"`
 	Weather            *WeatherCfg   `json:"weather,omitempty"`
 	Checks             []CheckCfg    `json:"checks,omitempty"`
+	Mode               string        `json:"mode,omitempty"`      // tailscale | lan (see Network)
+	PublicURL          string        `json:"publicUrl,omitempty"` // the address tablets and computers use
+	TLS                bool          `json:"tls,omitempty"`       // lan mode: serve HTTPS with the local certificate authority
 }
 
 type AgentCfg struct {
@@ -171,24 +174,8 @@ func Init() error {
 
 // AddAgent registers a computer and prints its token once. Only the token's hash is stored.
 func AddAgent(id, name string) error {
-	c, err := LoadConfig()
+	tok, err := NewAgent(id, name)
 	if err != nil {
-		return err
-	}
-	if id == "" || strings.ContainsAny(id, " /") {
-		return errors.New("id inválido")
-	}
-	tok := "mir_" + randToken(32)
-	found := false
-	for i := range c.Agents {
-		if c.Agents[i].ID == id {
-			c.Agents[i].TokenSHA256, c.Agents[i].Name, found = hashToken(tok), name, true
-		}
-	}
-	if !found {
-		c.Agents = append(c.Agents, AgentCfg{ID: id, Name: name, TokenSHA256: hashToken(tok)})
-	}
-	if err := SaveConfig(c); err != nil {
 		return err
 	}
 	fmt.Printf("Computador %q registrado. Token (aparece só agora; coloque no agent.json desse computador):\n%s\n", id, tok)
@@ -198,59 +185,24 @@ func AddAgent(id, name string) error {
 // AddCalendar asks for the calendar's secret iCal address on standard input, so it never goes on the command line
 // (and from there into the shell history or the process list).
 func AddCalendar(name, color string) error {
-	c, err := LoadConfig()
-	if err != nil {
+	if _, err := LoadConfig(); err != nil {
 		return err
-	}
-	if name == "" {
-		return errors.New("dê um nome à agenda")
-	}
-	if !regexp.MustCompile(`^#[0-9a-fA-F]{6}$`).MatchString(color) {
-		return errors.New("cor no formato #rrggbb, por exemplo #60a5fa")
 	}
 	fmt.Fprint(os.Stderr, "Cole o endereço secreto no formato iCal e tecle Enter: ")
 	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
 	if err != nil && line == "" {
 		return errors.New("nenhum endereço lido")
 	}
-	raw := strings.TrimSpace(line)
-	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || strings.ContainsAny(raw, " \t") {
-		return errors.New("o endereço precisa começar com https:// (no Google: Configurações → a agenda → Integrar agenda → Endereço secreto no formato iCal)")
-	}
-	found := false
-	for i := range c.Calendars {
-		if c.Calendars[i].Name == name {
-			c.Calendars[i].Color, c.Calendars[i].URL, found = color, raw, true
-		}
-	}
-	if !found {
-		c.Calendars = append(c.Calendars, CalendarCfg{Name: name, Color: color, URL: raw})
-	}
-	if err := SaveConfig(c); err != nil {
+	if err := PutCalendar(name, color, line); err != nil {
 		return err
 	}
-	fmt.Printf("Agenda %q salva (%d no total). Reinicie o servidor para carregar: systemctl --user restart mirante-server\n", name, len(c.Calendars))
+	fmt.Printf("Agenda %q salva. Reinicie o servidor para carregar: systemctl --user restart mirante-server\n", name)
 	return nil
 }
 
 // RemoveCalendar drops a calendar by name.
 func RemoveCalendar(name string) error {
-	c, err := LoadConfig()
-	if err != nil {
-		return err
-	}
-	out := c.Calendars[:0]
-	for _, k := range c.Calendars {
-		if k.Name != name {
-			out = append(out, k)
-		}
-	}
-	if len(out) == len(c.Calendars) {
-		return fmt.Errorf("não há agenda chamada %q", name)
-	}
-	c.Calendars = out
-	if err := SaveConfig(c); err != nil {
+	if err := DeleteCalendar(name); err != nil {
 		return err
 	}
 	fmt.Printf("Agenda %q removida. Reinicie o servidor: systemctl --user restart mirante-server\n", name)
@@ -274,8 +226,7 @@ func ListCalendars() error {
 
 // SetTrelloKey asks for the Trello API key and token on standard input, so they never go on the command line.
 func SetTrelloKey() error {
-	c, err := LoadConfig()
-	if err != nil {
+	if _, err := LoadConfig(); err != nil {
 		return err
 	}
 	in := bufio.NewReader(os.Stdin)
@@ -285,18 +236,10 @@ func SetTrelloKey() error {
 		return strings.TrimSpace(s)
 	}
 	key := ask("Cole a chave da API (API key) e tecle Enter: ")
-	if !regexp.MustCompile(`^[0-9a-f]{32}$`).MatchString(key) {
-		return errors.New("a chave tem 32 letras e números (0-9, a-f); confira se copiou a API key, e não o secret")
-	}
 	tok := ask("Cole o token e tecle Enter: ")
-	if !regexp.MustCompile(`^[A-Za-z0-9]{60,100}$`).MatchString(tok) {
-		return errors.New("token inválido: copie o texto inteiro que o Trello mostrou depois de Permitir")
-	}
-	if c.Trello == nil {
-		c.Trello = &TrelloCfg{}
-	}
-	c.Trello.Key, c.Trello.Token = key, tok
-	if err := SaveConfig(c); err != nil {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := PutTrelloKey(ctx, key, tok); err != nil {
 		return err
 	}
 	fmt.Println("Chave e token do Trello salvos. Reinicie o servidor: systemctl --user restart mirante-server")

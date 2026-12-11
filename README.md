@@ -1,10 +1,17 @@
 <p align="center"><img src="assets/social-preview.png" alt="Mirante: seu painel de mesa no iPad" width="860"></p>
 
-**Mirante** transforma um iPad num painel de mesa para quem trabalha com agentes de IA. Numa tela só:
-pedidos de autorização do Claude Code e do Codex com **Permitir / Negar**, sessões ativas nos seus computadores,
-limites de uso, agenda, controles de reunião, tarefas do Trello e um deck de atalhos que abre apps no computador.
+**Mirante** transforma um tablet (iPad ou Android) num painel de mesa para quem trabalha com agentes de IA. Numa
+tela só: pedidos de autorização do Claude Code e do Codex com **Permitir / Negar**, sessões ativas nos seus
+computadores (também Gemini CLI, Copilot CLI, Grok Build, Cursor e Antigravity), limites de uso, agenda, controles
+de reunião, tarefas do Trello e um deck de atalhos que abre apps no computador.
 
-> **Status:** primeira versão funcional (0.1). Instalação em [docs/instalacao.md](docs/instalacao.md).
+```sh
+curl -fsSL https://raw.githubusercontent.com/ArturParanayba/mirante/main/install.sh | sh
+```
+
+O instalador baixa a versão pronta para o seu Mac ou Linux e abre a **página de configuração**, onde todo o resto se
+faz com cliques: conexão, tablets (por QR code), outros computadores (por convite), agendas, Trello, clima, sites,
+deck e ganchos das ferramentas de IA. Detalhes em [docs/instalacao.md](docs/instalacao.md).
 
 | Painel | Deck de atalhos | Tarefas |
 |---|---|---|
@@ -15,7 +22,10 @@ limites de uso, agenda, controles de reunião, tarefas do Trello e um deck de at
 - **Autorizações:** o comando completo, a pasta, o que o agente estava fazendo e os botões Permitir uma vez / Negar.
   Sem resposta, o pedido volta para o terminal.
 - **Sessões de IA:** o que precisa de você, o que terminou, o que está trabalhando; modelo, tokens, contexto e
-  últimas ferramentas.
+  últimas ferramentas. Perguntas que a sessão fez aparecem no tablet, e um toque traz a janela da sessão no Mac.
+  Claude Code e Codex são lidos sozinhos; Gemini CLI, Copilot CLI, Grok Build, Cursor e Antigravity (terminal)
+  aparecem pelos ganchos (sem autorizar pelo tablet: essas ferramentas não permitem). Modelos usados dentro do
+  Claude Code (DeepSeek, Kimi, GLM e outros com API compatível) já aparecem como sessões do Claude Code.
 - **Limites:** janelas de 5 horas e semanal do Claude e do Codex, com a projeção do ritmo atual.
 - **Computadores:** CPU, memória, swap, discos, rede e processos.
 - **Agenda:** Google Agenda de várias contas, com a próxima reunião e controles de microfone, câmera e saída
@@ -32,25 +42,29 @@ Toque em qualquer card para ver os detalhes.
 ## Como funciona
 
 ```text
- iPad (Safari, tela cheia)
-        │  HTTPS dentro da sua rede Tailscale
+ tablet (Safari ou Chrome, tela cheia)
+        │  HTTPS pelo Tailscale, ou só na rede de casa
         ▼
  servidor Mirante (Go) ──── Trello, Google Agenda (iCal)
         ▲
         │  coletores enviam métricas, sessões e pedidos
  ┌──────┴───────┐
  coletor (Mac)  coletor (Linux)
-   hooks do Claude Code / Codex, métricas, deck
+   ganchos das ferramentas de IA, métricas, deck
 ```
 
 - **Servidor e coletor em Go:** um executável cada, sem runtime instalado e com pouca memória (meta: menos de
   40 MB somando os dois numa máquina).
-- **Interface em HTML e JavaScript puro**, sem framework; o iPad desenha a tela, os computadores só mandam dados.
+- **Interface em HTML e JavaScript puro**, sem framework; o tablet desenha a tela, os computadores só mandam dados.
+
+**Conexão:** pelo Tailscale (de qualquer lugar, cifrado, recomendado) ou só na rede de casa (sem VPN; com HTTPS por
+um certificado local que o tablet instala uma vez, ou sem HTTPS).
 
 ## Segurança
 
-Veja [SECURITY.md](SECURITY.md). Em resumo: o servidor só é alcançável pela sua rede Tailscale; o iPad nunca manda
-um comando livre, só o identificador de um botão; autorizações são de uso único; segredos ficam fora do repositório.
+Veja [SECURITY.md](SECURITY.md). Em resumo: o servidor só é alcançável pela sua rede Tailscale ou pela rede de casa
+(nunca escuta em todas as interfaces); o tablet nunca manda um comando livre, só o identificador de um botão; a
+configuração só se faz no próprio computador; autorizações são de uso único; segredos ficam fora do repositório.
 
 ## Modo demonstração
 
