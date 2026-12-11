@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/social-preview.png" alt="Mirante: seu painel de mesa no iPad" width="860"></p>
+<p align="center"><img src="assets/social-preview.png" alt="Mirante: seu painel de mesa no tablet" width="860"></p>
 
 **Mirante** transforma um tablet (iPad ou Android) num painel de mesa para quem trabalha com agentes de IA. Numa
 tela só: pedidos de autorização do Claude Code e do Codex com **Permitir / Negar**, sessões ativas nos seus
@@ -12,6 +12,9 @@ curl -fsSL https://raw.githubusercontent.com/ArturParanayba/mirante/main/install
 O instalador baixa a versão pronta para o seu Mac ou Linux e abre a **página de configuração**, onde todo o resto se
 faz com cliques: conexão, tablets (por QR code), outros computadores (por convite), agendas, Trello, clima, sites,
 deck e ganchos das ferramentas de IA. Detalhes em [docs/instalacao.md](docs/instalacao.md).
+
+**Precisa de:** um computador sempre ligado para o servidor (Mac ou Linux), o coletor em cada computador que você
+quer ver (Mac ou Linux) e um tablet com Safari (iPad) ou Chrome (Android). O Tailscale é opcional.
 
 | Painel | Deck de atalhos | Tarefas |
 |---|---|---|
@@ -31,13 +34,27 @@ deck e ganchos das ferramentas de IA. Detalhes em [docs/instalacao.md](docs/inst
 - **Agenda:** Google Agenda de várias contas, com a próxima reunião e controles de microfone, câmera e saída
   durante chamadas no Meet ou no Zoom.
 - **Tarefas:** um quadro do Trello em colunas ou por prazo.
-- **Avisos:** som e a tela piscando quando chega um pedido de autorização, quando uma sessão termina, quando uma
+- **Avisos:** som e a tela piscando quando chega um pedido de autorização ou uma pergunta, quando uma sessão termina, quando uma
   reunião vai começar ou quando um serviço cai.
 - **Serviços:** containers do Docker, a última execução do CI de cada repositório e sites vigiados, em bolinhas.
 - **Clima e modo noite:** a previsão embaixo do relógio; à noite, um relógio escuro que some quando algo precisa de você.
 - **Deck:** botões grandes que abrem apps, sites, projetos e atalhos de teclado no computador.
 
-Toque em qualquer card para ver os detalhes.
+Toque em qualquer card para ver os detalhes. O som só sai depois de um toque na tela (regra do navegador); em
+os ajustes do tablet (ícone no topo) → **Testar som** dá para conferir o volume.
+
+## Ferramentas de IA
+
+| Ferramenta | Sessões | Esperando você | Autorizar pelo tablet |
+|---|---|---|---|
+| Claude Code | sim | sim | sim |
+| Codex | sim | sim | sim |
+| Gemini CLI, GitHub Copilot CLI, Grok Build | pelos ganchos | sim | não (a ferramenta não deixa) |
+| Cursor (Agents Window), Antigravity (terminal) | pelos ganchos | não | não |
+| DeepSeek, Kimi, GLM e outros dentro do Claude Code | como Claude Code | sim | sim |
+
+Os ganchos são gravados pela página de configuração, que mostra a mudança no arquivo antes. Veja
+[docs/instalacao.md](docs/instalacao.md#5-ferramentas-de-ia).
 
 ## Como funciona
 
@@ -74,6 +91,11 @@ Deslize para os lados (ou use as setas) para trocar de página; `#deck` e `#tare
 ## Consumo
 
 Medido num Mac mini M4: o coletor usa cerca de 17 MB de memória e o servidor 13 MB, com CPU perto de zero.
+
+## Próximos passos
+
+O que está feito e o que vem depois (Windows, endereço público, responder perguntas pelo tablet) fica em
+[docs/roadmap.md](docs/roadmap.md).
 
 ## Créditos e licença
 

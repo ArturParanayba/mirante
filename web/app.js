@@ -707,11 +707,20 @@ const PREFS_SLOT = 'mirante.prefs.v1';
 const PREF = Object.assign({ snd: true, sndDone: true, sndMeet: true, sndSvc: true, night: true, nFrom: '22:00', nTo: '07:00', idle: 0 }, (() => { try { return JSON.parse(localStorage.getItem(PREFS_SLOT) || '{}'); } catch (e) { return {}; } })());
 const savePref = () => { try { localStorage.setItem(PREFS_SLOT, JSON.stringify(PREF)); } catch (e) {} };
 let actx = null;
+// iOS: sound from a page needs a real gesture (touchend/click; pointerdown on touch does not count), and Web Audio
+// follows the silent mode unless the audio session says it is playback, like a video.
 function unlockAudio() {
-  if (!actx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; actx = new C(); }
-  if (actx.state === 'suspended') actx.resume();
+  try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
+  if (!actx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; actx = new C(); }
+  if (actx.state !== 'running') {
+    const b = actx.createBuffer(1, 1, 22050), src = actx.createBufferSource();   // a silent sample inside the gesture
+    src.buffer = b; src.connect(actx.destination); src.start(0);
+    return actx.resume().catch(() => {});
+  }
+  return Promise.resolve();
 }
-document.addEventListener('pointerdown', unlockAudio, { passive: true });   // iOS only lets a page play sound after a tap
+['touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, unlockAudio, { passive: true }));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && actx && actx.state !== 'running') actx.resume().catch(() => {}); });
 const SOUNDS = {
   ap: [[880, 0, .3, .28], [1318.5, .14, .45, .24], [880, .62, .3, .28], [1318.5, .76, .55, .24]],
   done: [[659.25, 0, .35, .12], [987.77, .12, .5, .1]],
@@ -719,7 +728,11 @@ const SOUNDS = {
   down: [[493.88, 0, .35, .2], [369.99, .22, .7, .2]]
 };
 function play(name) {
-  if (!actx || actx.state !== 'running') return;
+  if (!actx) return false;
+  if (actx.state !== 'running') { actx.resume().then(() => { if (actx.state === 'running') tones(name); }).catch(() => {}); return false; }
+  tones(name); return true;
+}
+function tones(name) {
   const t = actx.currentTime + .03;
   SOUNDS[name].forEach(([f, s, d, g]) => {
     const o = actx.createOscillator(), v = actx.createGain();
@@ -815,7 +828,7 @@ function setSheet() {
     ${window.isSecureContext ? '' : `<div class="box hint"><b>A tela não fica acesa sozinha</b><p>Sem HTTPS o navegador não deixa o Mirante manter a tela ligada. Desligue o bloqueio automático nos ajustes do tablet (no iPad: Ajustes → Tela e Brilho → Bloqueio Automático → Nunca).</p></div>`}
     <h5>SONS</h5><div class="box prefs">
       ${ck('snd', 'Pedido de autorização', 'toca, pisca a tela e repete depois de 2 minutos')}
-      ${ck('sndDone', 'Sessão terminou', 'quando o Claude ou o Codex param e é a sua vez')}
+      ${ck('sndDone', 'Sessão terminou', 'quando uma sessão de IA para e é a sua vez')}
       ${ck('sndMeet', 'Reunião começando', '2 minutos antes de cada compromisso')}
       ${ck('sndSvc', 'Serviço com problema', 'quando um site, o CI ou um container cai')}
       <div class="foot" style="margin:6px 0 0"><small>O tablet só toca som depois de um toque na tela, e não toca com o Mirante fechado ou a tela bloqueada.</small><button class="btn ghost" data-test>Testar som</button></div></div>
@@ -852,7 +865,16 @@ document.addEventListener('click', e => {
   if (t.dataset.set !== undefined) return openSheet('set');
   if (t.dataset.sv) return openSheet('svc', t.dataset.sv);
   if (t.dataset.svopen) return DEMO ? toast('Abrindo a execução do CI no Mac mini') : send('POST', 'api/services/open', { key: t.dataset.svopen }, 'Abrindo no computador');
-  if (t.dataset.test !== undefined) { unlockAudio(); setTimeout(() => play('ap'), 60); flash(); return; }
+  if (t.dataset.test !== undefined) {
+    flash();
+    const u = unlockAudio();
+    if (!u) return toast('Este navegador não toca som.');
+    u.then(() => {
+      if (actx.state === 'running') { tones('ap'); toast('Tocando. Sem som? Suba o volume do tablet (botões laterais).'); }
+      else toast('O tablet não liberou o som (' + actx.state + '). Toque de novo em Testar som.');
+    });
+    return;
+  }
   if (t.dataset.nightnow !== undefined) { closeSheet(); nightForce = true; return setNight(true); }
   if (t.id === 'wx') return openSheet('wx');
   if (t.id === 'svc') return openSheet('svall');
