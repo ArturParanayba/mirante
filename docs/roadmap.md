@@ -68,6 +68,7 @@ Levantamento (dez/2026). Conferir a documentação de cada ferramenta antes de e
 | Antigravity (IDE) | sem ganchos de permissão | difícil | fora |
 | OpenCode | plugin em JavaScript com eventos de permissão | média | depois |
 | Limites de uso de outras ferramentas | sem API pública | difícil | fora |
+
 - [ ] Limites: só para quem expõe; para uso por chave de API, talvez mostrar gasto em vez de limite.
 
 ## 5. Pendências menores
