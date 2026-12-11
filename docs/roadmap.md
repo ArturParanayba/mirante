@@ -78,3 +78,5 @@ Levantamento (dez/2026). Conferir a documentação de cada ferramenta antes de e
 - [ ] Confirmar na próxima atualização do Mac que as permissões continuaram.
 - [ ] Confirmar autorizações vindas do app Claude (não só do terminal).
 - [ ] Windows (coletor e gancho).
+- [ ] Tablets Android (Chrome): layout para telas 16:9 mais baixas (os cards dos computadores cortam em 1138×640),
+      textos "iPad" viram "tablet", dica de instalação pelo menu do Chrome ("Instalar app"), testar em aparelho.
