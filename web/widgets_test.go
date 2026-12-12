@@ -47,3 +47,10 @@ func TestMaxPages(t *testing.T) {
 		}
 	}
 }
+
+// TestBuild: the page fingerprint the tablets compare must exist, or they never reload after an update.
+func TestBuild(t *testing.T) {
+	if !regexp.MustCompile(`^[0-9a-f]{12}$`).MatchString(Build) {
+		t.Fatalf("impressão digital da página inválida: %q", Build)
+	}
+}

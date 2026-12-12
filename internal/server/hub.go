@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ArturParanayba/mirante/internal/model"
+	"github.com/ArturParanayba/mirante/web"
 )
 
 const histLen = 60 // 2 minutes of 2-second samples
@@ -356,6 +357,7 @@ type MeetingView struct {
 
 type Snapshot struct {
 	Now       int64             `json:"now"`
+	App       string            `json:"app"` // fingerprint of the tablet page: a change means the server was updated
 	Machines  []MachineView     `json:"machines"`
 	Sessions  []model.Session   `json:"sessions"`
 	Approvals []ApprovalView    `json:"approvals"`
@@ -403,7 +405,7 @@ func (h *Hub) snapshot() Snapshot {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	now := time.Now()
-	s := Snapshot{Now: now.UnixMilli(), Sessions: []model.Session{}, Approvals: []ApprovalView{}, Limits: []LimitView{},
+	s := Snapshot{Now: now.UnixMilli(), App: web.Build, Sessions: []model.Session{}, Approvals: []ApprovalView{}, Limits: []LimitView{},
 		Events: h.events, Deck: []DeckView{}, Apps: []string{}, Board: h.board, Errors: []string{}, Weather: h.weather, Services: []ServiceView{}, Layout: h.layout, Values: make(map[string]Value, len(h.stored.Values))}
 	for k, v := range h.stored.Values {
 		s.Values[k] = v

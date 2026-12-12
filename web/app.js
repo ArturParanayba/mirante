@@ -1394,7 +1394,17 @@ const MEMC = { Apps: '#a78bfa', Usada: '#a78bfa', Wired: '#f472b6', Compartilhad
 const two = a => a && a.length > 1 ? a : [a && a.length ? a[0] : 0, a && a.length ? a[0] : 0];
 let deckKey = '', boardKey = '', errKey = '';
 
+// A new server can carry a new page: reload once nothing is open, so the tablet never keeps running old code.
+let APP_BUILD = null, RELOAD_DUE = false;
+function checkBuild(b) {
+  if (!b) return;
+  if (APP_BUILD === null) APP_BUILD = b; else if (b !== APP_BUILD) RELOAD_DUE = true;
+  reloadIfIdle();
+}
+function reloadIfIdle() { if (RELOAD_DUE && !EDIT && !cur && !document.querySelector('input:focus,textarea:focus')) location.reload(); }
+setInterval(reloadIfIdle, 30000);
 function apply(s) {
+  checkBuild(s.app);
   if (s.layout && s.layout.pages) useLayout(s.layout);
   const now = Date.now(), skew = now - s.now, T = t => t + skew;
   ACC = s.calendars.map(c => ({ id: c.name, c: c.color }));
