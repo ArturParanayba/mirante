@@ -39,7 +39,7 @@ if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
 else
   if [ "$VERSION" = latest ]; then base="https://github.com/$REPO/releases/latest/download"
   else base="https://github.com/$REPO/releases/download/$VERSION"; fi
-  curl -fsSL -o "$tmp/$file" "$base/$file" || die "não consegui baixar $base/$file"
+  curl -fsSL -o "$tmp/$file" "$base/$file" || die "não consegui baixar $base/$file (se o repositório for privado, instale o gh, rode gh auth login e tente de novo)"
   curl -fsSL -o "$tmp/SHA256SUMS" "$base/SHA256SUMS" || die "não consegui baixar as somas SHA-256"
 fi
 
