@@ -37,13 +37,13 @@ const base = new Date(t0); base.setSeconds(0, 0); base.setMinutes(Math.floor(bas
 const ev = (offMin, len, n, acc, where, people, desc) => ({ id: 'e' + offMin, s: new Date(+base + offMin * MIN), e: new Date(+base + (offMin + len) * MIN), n, acc, where: where.split(' · ')[0], link: where.split(' · ')[1] ? 'https://' + where.split(' · ')[1] : '', people, desc });
 const place = e => e.where || (e.link ? (/zoom\.us/.test(e.link) ? 'Zoom' : /teams\./.test(e.link) ? 'Teams' : 'Google Meet') : '');
 let EVENTS = [
-  ev(-20, 45, 'Daily do time', 'trabalho', 'Google Meet · meet.google.com/xqz-ptdw-kfa', ['você', 'Ana', 'Bruno', 'Carla', 'Diego'], 'Status da API de pagamentos e do redesign do site. Bloqueios.'),
-  ev(90, 30, 'Call com o cliente · infraestrutura', 'cliente', 'Google Meet · meet.google.com/hve-qmsa-uyb', ['você', 'Marina', 'Paulo'], 'Revisar o plan de staging antes do apply. Levar o diff do infra-terraform.'),
+  ev(-20, 45, 'Daily do time', 'trabalho', 'Google Meet · meet.google.com/aaa-bbbb-ccc', ['você', 'Ana', 'Bruno', 'Carla', 'Diego'], 'Status da API de pagamentos e do redesign do site. Bloqueios.'),
+  ev(90, 30, 'Call com o cliente · infraestrutura', 'cliente', 'Google Meet · meet.google.com/ddd-eeee-fff', ['você', 'Marina', 'Paulo'], 'Revisar o plan de staging antes do apply. Levar o diff do infra-terraform.'),
   ev(240, 60, 'Academia', 'pessoal', 'Academia do bairro', [], ''),
-  ev(1440 - 120, 60, 'Planejamento da sprint', 'trabalho', 'Google Meet · meet.google.com/pfo-zzla-wce', ['você', 'Ana', 'Bruno', 'Carla', 'Diego', 'Elisa'], 'Fechar escopo da sprint 49.'),
+  ev(1440 - 120, 60, 'Planejamento da sprint', 'trabalho', 'Google Meet · meet.google.com/ggg-hhhh-iii', ['você', 'Ana', 'Bruno', 'Carla', 'Diego', 'Elisa'], 'Fechar escopo da sprint 49.'),
   ev(1440 + 60, 90, 'Almoço com o time', 'pessoal', 'Restaurante no Centro', ['você', 'Bruno', 'Carla'], ''),
   ev(2880 + 30, 30, 'Dentista', 'pessoal', 'Clínica Sorriso · sala 4', [], 'Limpeza semestral.'),
-  ev(4320 + 600, 60, 'Demo para o cliente', 'cliente', 'Google Meet · meet.google.com/kkr-ufpe-wnd', ['você', 'Marina', 'Paulo', 'Renata'], 'Demo do dashboard novo.')
+  ev(4320 + 600, 60, 'Demo para o cliente', 'cliente', 'Google Meet · meet.google.com/jjj-kkkk-lll', ['você', 'Marina', 'Paulo', 'Renata'], 'Demo do dashboard novo.')
 ];
 let APPROVALS = [
   { tool: 'claude', app: 'Claude Code', proj: 'api-pagamentos', pc: 'servidor', kind: 'Bash', cwd: '~/code/api-pagamentos', left: 90,
