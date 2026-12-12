@@ -40,7 +40,7 @@ quer ver (Mac ou Linux) e um tablet com Safari (iPad) ou Chrome (Android). O Tai
 - **Clima e modo noite:** a previsão embaixo do relógio; à noite, um relógio escuro que some quando algo precisa de você.
 - **Deck:** botões grandes que abrem apps, sites, projetos e atalhos de teclado no computador.
 - **Tela do seu jeito:** páginas e colunas de widgets, em tamanho pequeno, médio ou grande, com modelos prontos
-  (Padrão, Dev, Reuniões, Minimalista). Dá para arrumar no tablet (segure o dedo num card) ou na página de
+  (Padrão, Dev, Reuniões, Minimalista). Dá para arrumar no tablet (segure o dedo num card ou no espaço vazio) ou na página de
   configuração, arrastando.
 - **GitHub:** PRs esperando a sua revisão (com aviso sonoro), seus PRs com o CI e as revisões, issues e
   notificações, pelo `gh` que já está logado no computador. Só leitura.

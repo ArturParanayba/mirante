@@ -14,6 +14,7 @@ type Stored struct {
 	LimitHist map[string][]LimitPt `json:"limitHist"`
 	Values    map[string]Value     `json:"values"`
 	Notes     map[string]Note      `json:"notes"`
+	Favs      []string             `json:"favs,omitempty"` // deck buttons also shown in Favoritos ("computador:botão")
 }
 
 type Device struct {

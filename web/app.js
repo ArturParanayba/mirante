@@ -563,12 +563,28 @@ let CUSTOM = []; if (DEMO) try { CUSTOM = JSON.parse(localStorage.getItem(KEY) |
 const saveCustom = () => { try { localStorage.setItem(KEY, JSON.stringify(CUSTOM)); } catch (e) {} };
 let tab = 'fav';
 const allTiles = () => BUILTIN.concat(CUSTOM);
+// Favoritos: the buttons of the tab plus the ones starred in other tabs (only their ids are kept: same button)
+const FAV_KEY = 'painel.deck.favs.v1';
+let FAVS = []; if (DEMO) try { FAVS = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch (e) { FAVS = []; }
+const isFav = b => b.tab === 'fav' || FAVS.includes(b.id);
+function tabTiles(k) {
+  const all = allTiles(), own = all.filter(b => b.tab === k);
+  return k !== 'fav' ? own : own.concat(FAVS.map(id => all.find(b => b.id === id)).filter(b => b && b.tab !== 'fav'));
+}
+function toggleFav(id) {
+  const b = allTiles().find(x => x.id === id); if (!b || b.tab === 'fav') return;
+  const on = !FAVS.includes(id);
+  FAVS = on ? FAVS.concat(id) : FAVS.filter(x => x !== id);
+  if (DEMO) try { localStorage.setItem(FAV_KEY, JSON.stringify(FAVS)); } catch (e) {}
+  else send('POST', 'api/favs', { id, on }, '');
+  deckKey = ''; renderDeck(); sheet(); toast(on ? `"${b.l}" está nos Favoritos` : `"${b.l}" saiu dos Favoritos`);
+}
 const icons = () => { try { window.lucide && window.lucide.createIcons({ attrs: { 'stroke-width': 1.8 } }); } catch (e) {} };
 const tileIcon = b => b.tog === 'play' ? (STATE.play ? 'pause' : 'play') : b.i;
 const tileLabel = b => b.tog === 'play' ? (STATE.play ? 'Pausar' : 'Tocar') : b.l;
 function renderDeck() {
   $('tabs').innerHTML = TABS.map(([k, n]) => `<button role="tab" data-tab="${k}" class="${k === tab ? 'act' : ''}" aria-selected="${k === tab}">${n}</button>`).join('');
-  $('dgrid').innerHTML = allTiles().filter(b => b.tab === tab).map(b => `<button class="tile${b.away ? ' lin' : ''}${b.tog && STATE[b.tog] ? ' on' : ''}" data-tile="${esc(b.id)}" style="--t:${esc(b.c)}">
+  $('dgrid').innerHTML = tabTiles(tab).map(b => `<button class="tile${b.away ? ' lin' : ''}${tab !== 'fav' && FAVS.includes(b.id) ? ' fv' : ''}${b.tog && STATE[b.tog] ? ' on' : ''}" data-tile="${esc(b.id)}" style="--t:${esc(b.c)}">
       ${b.away ? `<small>${esc(pcName(b))}</small>` : ''}<i data-lucide="${esc(tileIcon(b))}"></i><b>${esc(tileLabel(b))}</b></button>`).join('') +
     `<button class="tile add" data-add><i data-lucide="plus"></i><b>Novo botão</b></button>`;
   icons();
@@ -592,6 +608,7 @@ function tileSheet(id) {
       <dt>Computador</dt><dd>${esc(pcName(b))}</dd><dt>Aba</dt><dd>${esc((TABS.find(t => t[0] === b.tab) || ['', ''])[1])}</dd></dl></div>
     ${b.k === 'cmd' ? '<p class="note" style="margin-top:14px">O comando fica guardado no computador. O tablet só envia o identificador do botão, então ninguém consegue mandar um comando novo pelo painel.</p>' : ''}
     <div class="foot">${mine ? `<button class="btn deny" data-del="${esc(id)}">Remover botão</button>` : '<small>Botão padrão: muda no arquivo de configuração do computador</small>'}
+      ${b.tab === 'fav' ? '' : `<button class="btn ghost" data-favt="${esc(id)}"><i data-lucide="star"></i>${FAVS.includes(id) ? 'Tirar dos Favoritos' : 'Favoritar'}</button>`}
       <span style="margin-right:auto"></span><button class="btn allow" data-fire="${esc(id)}">Executar agora</button></div>`, after: icons };
 }
 function addSheet() {
@@ -1301,18 +1318,19 @@ document.addEventListener('click', e => {
   if (d.eb === 'cancel') return leaveEdit();
   if (d.eb === 'save') return saveEdit();
 }, true);
-// a long press on a widget starts editing
+// a long press on a widget or on the empty background of a page starts editing, like the iPad home screen
 let lw = null, lwX = 0, lwY = 0, lwFired = false;
-document.addEventListener('pointerdown', e => { if (EDIT) return; const t = e.target.closest('.cpage .wg'); if (!t) return; lwX = e.clientX; lwY = e.clientY;
+const editSpot = t => t.closest('.cpage .wg') || (t.matches('.page, .page > div, .cpage .col, .dgrid') && !t.closest('.tile, #dots'));
+document.addEventListener('pointerdown', e => { if (EDIT || cur) return; if (!editSpot(e.target)) return; lwX = e.clientX; lwY = e.clientY;
   lw = setTimeout(() => { lw = null; lwFired = true; if (navigator.vibrate) navigator.vibrate(15); enterEdit(); }, 700); });
 document.addEventListener('pointermove', e => { if (lw && Math.hypot(e.clientX - lwX, e.clientY - lwY) > 10) { clearTimeout(lw); lw = null; } });
 ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { clearTimeout(lw); lw = null; }));
 document.addEventListener('click', e => { if (lwFired) { lwFired = false; e.stopPropagation(); e.preventDefault(); } }, true);
-document.addEventListener('contextmenu', e => { if (e.target.closest('.cpage .wg')) e.preventDefault(); });
+document.addEventListener('contextmenu', e => { if (editSpot(e.target)) e.preventDefault(); });
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-pgstep],[data-pglist],[data-stx],[data-pm],[data-nt],[data-ntclr],[data-mu],[data-gh],[data-ghopen],[data-focus],[data-set],[data-sv],#svc,[data-svopen],[data-test],[data-nightnow],#wx,[data-info],[data-dec],[data-close],[data-ss],[data-ap],[data-lim],[data-pc],[data-ev],[data-tile],[data-tab],[data-add],[data-del],[data-fire],[data-go],[data-meet],[data-tc],[data-mv],[data-tv],[data-tf],[data-otr],#agHead,#approval.ap');
+  const t = e.target.closest('[data-favt],[data-pgstep],[data-pglist],[data-stx],[data-pm],[data-nt],[data-ntclr],[data-mu],[data-gh],[data-ghopen],[data-focus],[data-set],[data-sv],#svc,[data-svopen],[data-test],[data-nightnow],#wx,[data-info],[data-dec],[data-close],[data-ss],[data-ap],[data-lim],[data-pc],[data-ev],[data-tile],[data-tab],[data-add],[data-del],[data-fire],[data-go],[data-meet],[data-tc],[data-mv],[data-tv],[data-tf],[data-otr],#agHead,#approval.ap');
   if (!t) { if (e.target.id === 'modal') closeSheet(); return; }
   if (t.dataset.dec !== undefined) { e.stopPropagation(); decide(t.dataset.dec === '1', +(t.dataset.i || 0)); return; }
   if (t.dataset.close !== undefined) return closeSheet();
@@ -1348,6 +1366,7 @@ document.addEventListener('click', e => {
   if (t.dataset.tab) { tab = t.dataset.tab; return renderDeck(); }
   if (t.dataset.add !== undefined) return openSheet('add');
   if (t.dataset.fire) { closeSheet(); return fire(t.dataset.fire); }
+  if (t.dataset.favt) return toggleFav(t.dataset.favt);
   if (t.dataset.del && !DEMO) { const b = CUSTOM.find(x => x.id === t.dataset.del); closeSheet(); if (b) send('DELETE', 'api/custom/' + encodeURIComponent(b.bid), null, 'Botão removido'); return; }
   if (t.dataset.del) { CUSTOM = CUSTOM.filter(x => x.id !== t.dataset.del); saveCustom(); closeSheet(); renderDeck(); return toast('Botão removido'); }
   if (t.dataset.go) { closeSheet(); return goPage(+t.dataset.go); }
@@ -1437,7 +1456,7 @@ function apply(s) {
     : { on: false, leaveAt: 0 };
   const tiles = s.deck.map(b => ({ id: b.machine + ':' + b.id, bid: b.id, mid: b.machine, tab: b.tab || 'fav', l: b.label, i: b.icon || 'square', k: b.kind, t: b.detail,
     c: b.color || '#e8eaee', pc: b.pc, away: b.machine !== main, tog: b.toggle || '', custom: !!b.custom }));
-  BUILTIN = tiles.filter(b => !b.custom); CUSTOM = tiles.filter(b => b.custom);
+  BUILTIN = tiles.filter(b => !b.custom); CUSTOM = tiles.filter(b => b.custom); FAVS = s.favs || [];
   if (s.apps && s.apps.length) APPS = s.apps;
   const b = s.board; TBOARD = !!b;
   if (b) {
@@ -1460,7 +1479,7 @@ function apply(s) {
   $('sample').hidden = !ERRS.length;
   const ek = ERRS.join('|'); if (ek && ek !== errKey) toast(ERRS[0]); errKey = ek;
   render(); deckMeet(); notify();
-  const dk = JSON.stringify(tiles); if (dk !== deckKey) { deckKey = dk; renderDeck(); }
+  const dk = JSON.stringify([tiles, FAVS]); if (dk !== deckKey) { deckKey = dk; renderDeck(); }
   const bk = JSON.stringify(b); if (bk !== boardKey) { boardKey = bk; renderTrello(); if (cur && cur.kind === 'tcard') sheet(); }
 }
 

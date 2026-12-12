@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/ArturParanayba/mirante/internal/model"
@@ -67,5 +68,22 @@ func TestFromInternet(t *testing.T) {
 	}
 	if fromInternet(mk("192.168.0.10:5000", "?1")) {
 		t.Error("cabeçalho vindo de fora do tailscaled não pode valer")
+	}
+}
+
+func TestSetFav(t *testing.T) {
+	f := setFav(nil, "mac:iterm", true)
+	f = setFav(f, "linux:ssh", true)
+	f = setFav(f, "mac:iterm", true)
+	if !reflect.DeepEqual(f, []string{"linux:ssh", "mac:iterm"}) {
+		t.Fatalf("repetiu ou perdeu a ordem: %v", f)
+	}
+	if f = setFav(f, "linux:ssh", false); !reflect.DeepEqual(f, []string{"mac:iterm"}) {
+		t.Fatalf("não tirou: %v", f)
+	}
+	for _, bad := range []string{"", "semdoispontos", "a:b c", "../x:y", "a:" + strings.Repeat("x", 65)} {
+		if favID.MatchString(bad) {
+			t.Errorf("aceitou %q", bad)
+		}
 	}
 }

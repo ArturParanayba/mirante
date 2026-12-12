@@ -72,6 +72,7 @@ func Run(ctx context.Context) error {
 	mux.HandleFunc("PUT /api/layout", s.device(s.putLayout))
 	mux.HandleFunc("POST /api/github/open", s.device(s.openGitHub))
 	mux.HandleFunc("PUT /api/notes/{id}", s.device(s.putNote))
+	mux.HandleFunc("POST /api/favs", s.device(s.putFav))
 	mux.HandleFunc("POST /api/music/{action}", s.device(s.musicAction))
 
 	mux.HandleFunc("POST /agent/v1/report", s.agent(s.report))

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"net/http"
 	"regexp"
 	"sort"
@@ -171,4 +172,52 @@ func (s *srv) musicAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+const maxFavs = 60
+
+var favID = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}:[A-Za-z0-9._-]{1,64}$`)
+
+// putFav puts a deck button in Favoritos or takes it out. Only the button's id is kept: a favorite is the same
+// button, so it runs exactly what its computer has for it and the tablet still never creates a command.
+func (s *srv) putFav(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ID string `json:"id"`
+		On bool   `json:"on"`
+	}
+	if !readJSON(w, r, 1024, &in) {
+		return
+	}
+	if !favID.MatchString(in.ID) {
+		fail(w, 400, "botão inválido")
+		return
+	}
+	s.h.mu.Lock()
+	favs := setFav(s.h.stored.Favs, in.ID, in.On)
+	full := len(favs) > maxFavs
+	if !full {
+		s.h.stored.Favs = favs
+	}
+	s.h.mu.Unlock()
+	if full {
+		fail(w, 400, fmt.Sprintf("no máximo %d favoritos", maxFavs))
+		return
+	}
+	s.h.saveStored()
+	s.h.changed()
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// setFav adds id to the end of the list or removes it, without repeating it.
+func setFav(favs []string, id string, on bool) []string {
+	out := make([]string, 0, len(favs)+1)
+	for _, f := range favs {
+		if f != id {
+			out = append(out, f)
+		}
+	}
+	if on {
+		out = append(out, id)
+	}
+	return out
 }

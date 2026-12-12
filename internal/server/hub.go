@@ -375,6 +375,7 @@ type Snapshot struct {
 	GitHub    *model.GitHub     `json:"github"`
 	Values    map[string]Value  `json:"values"`
 	Notes     map[string]Note   `json:"notes"`
+	Favs      []string          `json:"favs"`
 	Status    []model.ExtStatus `json:"status"`
 	Music     *MusicView        `json:"music"`
 }
@@ -410,6 +411,7 @@ func (h *Hub) snapshot() Snapshot {
 	for k, v := range h.stored.Values {
 		s.Values[k] = v
 	}
+	s.Favs = append([]string{}, h.stored.Favs...)
 	s.Notes = make(map[string]Note, len(h.stored.Notes))
 	for k, v := range h.stored.Notes {
 		s.Notes[k] = v
