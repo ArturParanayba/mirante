@@ -2,8 +2,8 @@ package server
 
 import (
 	"context"
-	"crypto/tls"
 	"crypto/subtle"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"io"
@@ -41,6 +41,7 @@ func Run(ctx context.Context) error {
 	h := NewHub(cfg)
 	s := &srv{h: h}
 	go h.broadcast(ctx)
+	go h.watchLayout(ctx)
 	go h.calendars(ctx)
 	go h.trelloLoop(ctx)
 	go h.weatherLoop(ctx)
@@ -66,6 +67,8 @@ func Run(ctx context.Context) error {
 	mux.HandleFunc("POST /api/cards/{id}/open", s.device(s.openCard))
 	mux.HandleFunc("POST /api/services/open", s.device(s.openService))
 	mux.HandleFunc("POST /api/sessions/focus", s.device(s.focusSession))
+	mux.HandleFunc("GET /api/layout", s.device(s.getLayout))
+	mux.HandleFunc("PUT /api/layout", s.device(s.putLayout))
 
 	mux.HandleFunc("POST /agent/v1/report", s.agent(s.report))
 	mux.HandleFunc("GET /agent/v1/commands", s.agent(s.commands))

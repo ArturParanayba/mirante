@@ -27,7 +27,7 @@ body{margin:0;background:radial-gradient(1200px 700px at 70% -10%,#1a1420 0,tran
 .pages{height:100%;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .pages::-webkit-scrollbar{display:none}
 .page{flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;overflow-x:clip;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(30px,calc(env(safe-area-inset-bottom) + 22px)) max(14px,env(safe-area-inset-left))}
-main{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.12fr) minmax(0,1fr);gap:14px}
+.cpage{display:grid;grid-template-columns:var(--cols);gap:14px}
 .dots{position:fixed;left:50%;bottom:max(2px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;z-index:5}
 .dots button{width:44px;height:26px;background:none;display:grid;place-items:center}
 .dots i{display:block;width:8px;height:8px;border-radius:5px;background:rgba(255,255,255,.25);transition:width .2s}
@@ -264,11 +264,11 @@ body.sleeping .dots{display:none}
 .pref input[type=checkbox]{width:26px;height:26px;accent-color:#22c55e;flex:none}
 .pref select{font:16px system-ui,-apple-system,sans-serif;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:0 10px}
 .hint{border-color:rgba(96,165,250,.45);margin-bottom:4px}.hint p{margin:6px 0 0;color:var(--mute);line-height:1.5;font-size:15px}.hint b{color:var(--ink)}
-@media (max-width:1000px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dgrid{flex:none;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:150px}.cols{flex:none;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:460px}.col{overflow:visible}.c1{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"clk nx" "ag ag";align-items:end}.clock{grid-area:clk}.next{grid-area:nx}.agc{grid-area:ag}.list{max-height:420px}}
-@media (max-width:640px){main{grid-template-columns:minmax(0,1fr)}.c1{display:flex}.pcs{grid-template-columns:minmax(0,1fr)}.foot{flex-wrap:wrap}.dgrid{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:120px}.dhead p{margin:0}.cols{grid-template-columns:minmax(0,1fr)}.mbar .mt{display:none}.sheet{padding:18px 16px}.sheet h3{font-size:24px}}
-@media (min-width:1001px) and (max-height:780px){.lim{gap:6px 10px}.lim .g{max-width:76px}.lim .pv{font-size:20px}.lim .k{margin-top:3px}.brand{margin-bottom:6px}.limleg{margin-top:4px}.pc{gap:6px;padding:12px 14px}.c3{gap:12px}}
+@media (max-width:1000px){.cpage{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dgrid{flex:none;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:150px}.cols{flex:none;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:460px}.col{overflow:visible}.wg .list,.wg.w-l .list{max-height:420px}}
+@media (max-width:640px){.cpage{grid-template-columns:minmax(0,1fr)}.pcs{grid-template-columns:minmax(0,1fr)}.foot{flex-wrap:wrap}.dgrid{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:120px}.dhead p{margin:0}.cols{grid-template-columns:minmax(0,1fr)}.mbar .mt{display:none}.sheet{padding:18px 16px}.sheet h3{font-size:24px}}
+@media (min-width:1001px) and (max-height:780px){.lim{gap:6px 10px}.lim .g{max-width:76px}.lim .pv{font-size:20px}.lim .k{margin-top:3px}.brand{margin-bottom:6px}.limleg{margin-top:4px}.pc{gap:6px;padding:12px 14px}.col{gap:12px}}
 /* shorter 16:9 tablets (many Android ones): smaller rings, no legend, room for the computers */
-@media (min-width:1001px) and (max-height:680px){.lim{gap:2px 8px}.lim .g{max-width:58px}.lim .pv{font-size:16px}.lim .k{font-size:12.5px;margin-top:2px}.lim .rs,.lim .pace{font-size:11px}.limleg{display:none}.pc{gap:4px;padding:10px 12px}.pc .nm{font-size:14px}.pc .spark{max-height:34px}.c3{gap:10px}}
+@media (min-width:1001px) and (max-height:680px){.lim{gap:2px 8px}.lim .g{max-width:58px}.lim .pv{font-size:16px}.lim .k{font-size:12.5px;margin-top:2px}.lim .rs,.lim .pace{font-size:11px}.limleg{display:none}.pc{gap:4px;padding:10px 12px}.pc .nm{font-size:14px}.pc .spark{max-height:34px}.col{gap:10px}}
 @media (prefers-reduced-motion:reduce){.ap{animation:none}.toast,.tap,.tile,.dots i{transition:none}.pages{scroll-behavior:auto}}
 .pair[hidden]{display:none}
 .pair{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:24px}
@@ -279,57 +279,42 @@ body.sleeping .dots{display:none}
 .pair .perr{color:var(--red);min-height:1.2em}
 .dot.off{background:var(--dim)!important;box-shadow:none!important}
 .status .w.off{color:var(--amber)}
+/* widgets and the layout editor */
+.wg{display:flex;flex-direction:column;min-height:0;flex:0 0 auto;position:relative}
+.wg.w-l{flex:1 1 0%;min-height:190px}
+.wg.w-l[data-type=computers]{flex:1 0 auto}
+.cpage .col{overflow-y:auto;scrollbar-width:none}.cpage .col::-webkit-scrollbar{display:none}
+.wg>.grow,.wg>.pcs{flex:1;min-height:0}
+.wg.w-m .list{max-height:36vh}.wg.w-s .list{max-height:17vh}.wg.w-l .list{max-height:none}
+.wedit,.cedit,.wadd{display:none}
+body.editing .page{padding-top:max(70px,calc(env(safe-area-inset-top) + 56px))}
+body.editing .wg{outline:2px dashed rgba(96,165,250,.55);outline-offset:3px;border-radius:22px;min-height:64px;flex:0 0 auto}
+body.editing .wg .list{max-height:24vh}body.editing .wg .pcs{max-height:30vh;overflow:hidden}
+body.editing .wg>:not(.wedit){pointer-events:none;opacity:.55}
+body.editing .wedit{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;background:#1b2330;border:1px solid #2f4a6b;border-radius:14px;padding:6px 8px;margin-bottom:6px;z-index:2}
+.wedit b{font-size:14px;margin-right:auto;padding-left:4px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.editing .wedit button{min-width:34px;height:36px;padding:0 6px;flex:none}
+.wedit button,.cedit button,.ebar button{min-width:40px;height:38px;border-radius:10px;background:#263142;color:var(--ink);font-weight:700;font-size:15px;padding:0 10px}
+.wedit button:disabled{opacity:.3}
+.wedit .rm{background:rgba(248,113,113,.18);color:var(--red)}
+body.editing .cedit{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--mute);flex:none}
+body.editing .wadd{display:block;flex:none;min-height:52px;border-radius:16px;border:2px dashed var(--line);background:none;color:var(--mute);font-weight:700;font-size:16px}
+body.editing .col{overflow:auto}
+.ebar{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:8px;background:#16202c;border:1px solid #2f4a6b;border-radius:16px;padding:8px 10px 8px 16px;box-shadow:0 10px 30px rgba(0,0,0,.5);white-space:nowrap}
+.ebar[hidden]{display:none}.ebar b{margin-right:8px}
+.ebar .go{background:var(--green);color:#06210f}
+.lopts{display:grid;gap:10px}
+.lopts button{display:block;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;color:var(--ink)}
+.lopts button b{display:block;font-size:17px}.lopts button small{color:var(--mute);font-size:14px}
+.lopts button:disabled{opacity:.4}
+.lrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.lrow input{font:inherit;font-size:17px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);flex:1;min-width:180px}
 </style>
 </head>
 <body>
-<div class="pages" id="pages">
-<main class="page" id="pg-painel">
-  <section class="col c1">
-    <div class="clock">
-      <div class="status" id="status"></div>
-      <div class="time num" id="time">--:--</div>
-      <div class="date" id="date"></div>
-      <button class="wx" id="wx" hidden aria-label="Previsão do tempo"></button>
-    </div>
-    <div class="card next tap" id="next" role="button" tabindex="0"></div>
-    <div class="card grow agc">
-      <div class="hd tap" id="agHead" role="button" tabindex="0" style="color:var(--blue)">AGENDA <small>semana</small><span class="more">›</span></div>
-      <div class="list ag" id="agenda"></div>
-      <div class="legend" id="legend"></div>
-    </div>
-  </section>
-
-  <section class="col c2">
-    <div id="approval"></div>
-    <div class="card svc tap" id="svc" role="button" tabindex="0" hidden><span class="svh">SERVIÇOS</span><div class="svlist" id="svlist"></div><small id="svsum"></small></div>
-    <div class="card grow">
-      <div class="hd" style="color:var(--claude);margin-bottom:2px;min-height:26px">SESSÕES<span id="jump" class="jumpw"></span></div><div class="ssum" id="sum"></div>
-      <div class="list" id="sessions"></div>
-    </div>
-  </section>
-
-  <section class="col c3">
-    <div class="card">
-      <div class="hd">LIMITES <button class="info" data-info="limits" aria-label="Como ler os limites"><i data-lucide="info"></i></button><small style="margin-left:auto" id="upd"></small></div>
-      <div class="brand" id="brand"></div>
-      <div class="lim" id="limits"></div>
-      <div class="limleg"><i class="u"></i>usado <i class="t"></i>tempo da janela que já passou</div>
-    </div>
-    <div class="pcs" id="pcs"></div>
-    <div class="sample" id="sample">Dados de exemplo · toque em qualquer card para ver detalhes</div>
-  </section>
-</main>
-<section class="page deck" id="pg-deck">
-  <div class="dhead"><h2>Deck</h2><div class="seg" id="tabs" role="tablist"></div><div class="mbar" id="dmeet"></div><p id="dhint">Toque para executar · segure para ver detalhes</p></div>
-  <div class="dgrid" id="dgrid"></div>
-</section>
-<section class="page tq" id="pg-tarefas">
-  <div class="dhead"><h2 id="ttitle">Tarefas</h2><div class="seg" id="tviews" role="tablist"></div><p id="tsum"></p></div>
-  <div class="seg chips" id="tfilters"></div>
-  <div class="cols" id="tcols"></div>
-</section>
-</div>
-<nav class="dots" id="dots" aria-label="Páginas"><button data-go="0" aria-label="Painel"><i></i></button><button data-go="1" aria-label="Deck"><i></i></button><button data-go="2" aria-label="Tarefas"><i></i></button></nav>
+<div class="pages" id="pages"></div>
+<nav class="dots" id="dots" aria-label="Páginas"></nav>
+<div class="ebar" id="ebar" hidden><b>Editando a tela</b><button data-eb="page">Página</button><button data-eb="tpl">Modelos</button><button data-eb="cancel">Cancelar</button><button data-eb="save" class="go">Salvar</button></div>
 
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>

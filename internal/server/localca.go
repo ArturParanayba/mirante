@@ -24,12 +24,12 @@ import (
 	"time"
 )
 
-func tlsDir() string           { return filepath.Join(ConfigDir(), "tls") }
-func caCertPath() string       { return filepath.Join(tlsDir(), "ca.pem") }
-func caKeyPath() string        { return filepath.Join(tlsDir(), "ca-key.pem") }
-func ServerCertPath() string   { return filepath.Join(tlsDir(), "server.pem") }
-func serverKeyPath() string    { return filepath.Join(tlsDir(), "server-key.pem") }
-func serial() *big.Int         { n, _ := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 120)); return n }
+func tlsDir() string         { return filepath.Join(ConfigDir(), "tls") }
+func caCertPath() string     { return filepath.Join(tlsDir(), "ca.pem") }
+func caKeyPath() string      { return filepath.Join(tlsDir(), "ca-key.pem") }
+func ServerCertPath() string { return filepath.Join(tlsDir(), "server.pem") }
+func serverKeyPath() string  { return filepath.Join(tlsDir(), "server-key.pem") }
+func serial() *big.Int       { n, _ := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 120)); return n }
 func writeKey(p string, k *ecdsa.PrivateKey) error {
 	der, err := x509.MarshalECPrivateKey(k)
 	if err != nil {

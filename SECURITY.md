@@ -10,7 +10,8 @@ Por isso, o desenho parte de cinco regras:
    bater com a do convite.
 2. **O painel nunca manda um comando livre.** O tablet envia só o identificador de um botão. O que cada botão
    executa fica no arquivo de configuração do computador. Pelo tablet só é possível criar botões que abrem um app,
-   um site ou mandam um atalho de teclado.
+   um site ou mandam um atalho de teclado, e arrumar a tela: o layout só diz qual widget fica onde, e o servidor
+   recusa qualquer tipo de widget que não conheça.
 3. **A configuração só se faz no próprio computador.** A página `mirante setup` escuta só em `127.0.0.1`, numa porta
    aleatória, exige a chave de uso único do link, recusa outros endereços (`Host`) e outras origens, e fecha depois
    de 30 minutos sem uso. Ela também não cria botões de comando, e mostra a mudança exata antes de gravar ganchos

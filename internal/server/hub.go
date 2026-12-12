@@ -66,12 +66,14 @@ type Hub struct {
 	saveAt    time.Time
 	weather   *Weather
 	checks    map[string]*checkState
+	layout    model.Layout
+	layoutAt  time.Time
 }
 
 func NewHub(cfg *Config) *Hub {
 	h := &Hub{cfg: cfg, stored: loadStored(), machines: map[string]*machine{}, approvals: map[string]*pending{},
 		calErr: map[string]string{}, checks: map[string]*checkState{}, subs: map[chan []byte]struct{}{}, dirty: make(chan struct{}, 1), trelloNow: make(chan struct{}, 1),
-		hookSess: map[string]*hookSess{}, questions: map[string]question{}}
+		hookSess: map[string]*hookSess{}, questions: map[string]question{}, layout: LoadLayout(), layoutAt: layoutMod()}
 	for _, a := range cfg.Agents {
 		h.machines[a.ID] = &machine{cfg: a, wake: make(chan struct{}, 1)}
 	}
@@ -365,6 +367,7 @@ type Snapshot struct {
 	Errors    []string        `json:"errors"`
 	Weather   *Weather        `json:"weather"`
 	Services  []ServiceView   `json:"services"`
+	Layout    model.Layout    `json:"layout"`
 }
 
 type ServiceView struct {
@@ -388,7 +391,7 @@ func (h *Hub) snapshot() Snapshot {
 	defer h.mu.Unlock()
 	now := time.Now()
 	s := Snapshot{Now: now.UnixMilli(), Sessions: []model.Session{}, Approvals: []ApprovalView{}, Limits: []LimitView{},
-		Events: h.events, Deck: []DeckView{}, Apps: []string{}, Board: h.board, Errors: []string{}, Weather: h.weather, Services: []ServiceView{}}
+		Events: h.events, Deck: []DeckView{}, Apps: []string{}, Board: h.board, Errors: []string{}, Weather: h.weather, Services: []ServiceView{}, Layout: h.layout}
 	if s.Events == nil {
 		s.Events = []Event{}
 	}

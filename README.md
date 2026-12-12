@@ -39,6 +39,9 @@ quer ver (Mac ou Linux) e um tablet com Safari (iPad) ou Chrome (Android). O Tai
 - **Serviços:** containers do Docker, a última execução do CI de cada repositório e sites vigiados, em bolinhas.
 - **Clima e modo noite:** a previsão embaixo do relógio; à noite, um relógio escuro que some quando algo precisa de você.
 - **Deck:** botões grandes que abrem apps, sites, projetos e atalhos de teclado no computador.
+- **Tela do seu jeito:** páginas e colunas de widgets, em tamanho pequeno, médio ou grande, com modelos prontos
+  (Padrão, Dev, Reuniões, Minimalista). Dá para arrumar no tablet (segure o dedo num card) ou na página de
+  configuração, arrastando.
 
 Toque em qualquer card para ver os detalhes. O som só sai depois de um toque na tela (regra do navegador); em
 os ajustes do tablet (ícone no topo) → **Testar som** dá para conferir o volume.

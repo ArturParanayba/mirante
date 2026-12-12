@@ -82,3 +82,19 @@ Levantamento (dez/2026). Conferir a documentação de cada ferramenta antes de e
 - [x] Tablets Android (Chrome): layout para telas 16:9 mais baixas (os cards dos computadores cortam em 1138×640),
       textos "iPad" viram "tablet", dica de instalação pelo menu do Chrome ("Instalar app").
 - [ ] Testar num tablet Android de verdade.
+
+## 6. Widgets e conectores
+
+O painel montado a partir de uma lista de widgets guardada no servidor, em colunas, editável no tablet e na página de
+configuração. Pelo tablet só se mexe na arrumação; senhas e tokens de conectores só se configuram no computador.
+
+- [x] Fase 1, base: catálogo de widgets, `layout.json` no servidor, os cards atuais viram widgets, páginas e colunas
+      à escolha, tamanhos pequeno/médio/grande, modelos prontos (Padrão, Dev, Reuniões, Minimalista).
+- [x] Fase 1, edição no tablet: toque longo num card ou Ajustes → Editar a tela; mover, mudar tamanho, remover,
+      adicionar, páginas e colunas.
+- [x] Fase 1, edição na página de configuração: arrastar entre colunas, tamanhos, páginas, modelos.
+- [ ] Fase 2, GitHub: PRs esperando sua revisão (com aviso), seus PRs com CI e revisões, issues atribuídas,
+      notificações; pelo `gh` do coletor, sem token novo.
+- [ ] Fase 3, widgets genéricos: valor por webhook (`mirante push`), status de serviços externos (Anthropic, OpenAI,
+      GitHub), pomodoro, notas e checklist, música tocando, relógios de outros fusos.
+- [ ] Fase 4: outros conectores conforme os pedidos nas issues (gasto de API, Slack, Home Assistant…).

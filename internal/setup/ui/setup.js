@@ -26,7 +26,7 @@ async function act(btn, f, okMsg, reload = true) {
 let S = null, cur = '', flow = '';
 const SECTIONS = [
   ['inicio', 'Começar', null],
-  ['conexao', 'Conexão', 'SERVIDOR'], ['tablets', 'Tablets', 'SERVIDOR'], ['computadores', 'Computadores', 'SERVIDOR'],
+  ['conexao', 'Conexão', 'SERVIDOR'], ['tablets', 'Tablets', 'SERVIDOR'], ['layout', 'Tela do tablet', 'SERVIDOR'], ['computadores', 'Computadores', 'SERVIDOR'],
   ['agendas', 'Agendas', 'SERVIDOR'], ['trello', 'Trello', 'SERVIDOR'], ['clima', 'Clima', 'SERVIDOR'], ['sites', 'Sites vigiados', 'SERVIDOR'],
   ['servico', 'Serviço do servidor', 'SERVIDOR'],
   ['coletor', 'Coletor', 'ESTE COMPUTADOR'], ['deck', 'Botões do deck', 'ESTE COMPUTADOR'], ['ias', 'Ferramentas de IA', 'ESTE COMPUTADOR'],
@@ -36,7 +36,7 @@ function visible(id) {
   const sv = !!S.server, mac = S.os === 'darwin';
   if (id === 'inicio') return true;
   if (['conexao', 'servico'].includes(id)) return sv || flow === 'solo' || flow === 'server';
-  if (['tablets', 'computadores', 'agendas', 'trello', 'clima', 'sites'].includes(id)) return sv;
+  if (['tablets', 'layout', 'computadores', 'agendas', 'trello', 'clima', 'sites'].includes(id)) return sv;
   if (['permissoes', 'assinatura'].includes(id)) return mac;
   return true;
 }
@@ -78,6 +78,7 @@ let seq = 0;
 async function show(id, keep) {
   cur = id; nav();
   const m = $('main'), my = ++seq;
+  m.classList.toggle('wide', id === 'layout');
   if (!keep) m.innerHTML = '<p class="lead">Carregando…</p>';
   const html = await VIEWS[id]();
   if (my !== seq) return;                                   // another screen was chosen meanwhile
@@ -161,6 +162,11 @@ const VIEWS = {
     return `<h2>Clima</h2><p class="lead">A previsão aparece embaixo da data (Open-Meteo, sem cadastro).${sv.weather ? ` Hoje: <b>${esc(sv.weather)}</b>.` : ''}</p>
     <div class="card"><div class="row"><label>Cidade<input id="wq" placeholder="Brasília"></label><button class="btn go n" id="wsearch">Procurar</button></div><div id="wres" class="list"></div><p class="err"></p></div>
     ${sv.weather ? '<button class="btn red" id="wrm">Tirar o clima</button>' : ''}`;
+  },
+
+  layout: async () => {
+    if (!LE) { const d = await api('GET', 'layout'); LE = d.layout; LCAT = d.catalog; LTPL = d.templates; LPAGE = 0; LDIRTY = false; }
+    return layoutView();
   },
 
   sites: async () => {
@@ -361,6 +367,98 @@ document.addEventListener('click', async e => {
   if (b.id === 'signbtn') return act(b, () => api('POST', 'sign'), 'Assinado');
 });
 let WRES = [];
+
+
+/* ---------- tela do tablet (layout) ---------- */
+let LE = null, LCAT = [], LTPL = [], LPAGE = 0, LDIRTY = false, LDRAG = null;
+const LW = [[0.8, 'estreita'], [1, 'normal'], [1.25, 'larga'], [1.5, 'mais larga']];
+const lcat = t => LCAT.find(c => c.type === t) || { name: t, sizes: ['m'], default: 'm' };
+const lplaced = t => LE.pages.some(p => (p.cols || []).some(c => c.items.some(w => w.type === t)));
+const SZ = { s: 'pequeno', m: 'médio', l: 'grande' };
+function layoutView() {
+  LPAGE = Math.min(LPAGE, LE.pages.length - 1);
+  const p = LE.pages[LPAGE], kinds = LE.pages.map(q => q.kind);
+  const tabs = LE.pages.map((q, i) => `<button class="btn n${i === LPAGE ? ' go' : ''}" data-lpg="${i}">${i + 1}. ${esc(q.name)}</button>`).join('');
+  let body = '';
+  if (p.kind === 'cols') {
+    body = `<div class="row" style="margin:12px 0"><span class="note" style="margin-right:auto">${p.cols.length} coluna${p.cols.length > 1 ? 's' : ''} · arraste os widgets para mudar de lugar</span>
+      <button class="btn n" data-lcol="-">− Coluna</button><button class="btn n" data-lcol="+">+ Coluna</button></div>
+      <div class="lcols" style="grid-template-columns:${p.cols.map(c => `minmax(0,${c.w}fr)`).join(' ')}">${p.cols.map((c, ci) => `<div class="lcol" data-ci="${ci}">
+        <select data-lw="${ci}" aria-label="Largura da coluna">${LW.map(([v, n]) => `<option value="${v}"${v === LW.reduce((a, [x]) => Math.abs(x - c.w) < Math.abs(a - c.w) ? x : a, 1) ? ' selected' : ''}>largura ${n}</option>`).join('')}</select>
+        ${c.items.map((w, wi) => { const t = lcat(w.type); return `<div class="lw" draggable="true" data-ci="${ci}" data-wi="${wi}"><b>${esc(t.name)}</b>
+          ${t.sizes.length > 1 ? `<select data-lsz="${ci}:${wi}" aria-label="Tamanho">${t.sizes.map(s => `<option value="${s}"${s === w.size ? ' selected' : ''}>${SZ[s]}</option>`).join('')}</select>` : `<small>${SZ[w.size] || ''}</small>`}
+          ${t.fixed ? '<small title="É por ele que o tablet responde aos pedidos">fixo</small>' : `<button class="x" data-lrm="${ci}:${wi}" aria-label="Remover">×</button>`}</div>`; }).join('')}
+        <select data-ladd="${ci}"><option value="">+ widget</option>${LCAT.filter(t => !lplaced(t.type)).map(t => `<option value="${t.type}">${esc(t.name)}</option>`).join('')}</select></div>`).join('')}</div>`;
+  } else body = `<p class="note" style="margin:14px 0">${p.kind === 'deck' ? 'O deck de atalhos' : 'O quadro de tarefas do Trello'} ocupa a página inteira.</p>`;
+  return `<h2>Tela do tablet</h2><p class="lead">Páginas, colunas e widgets. Depois de salvar, o tablet muda sozinho em alguns segundos. No tablet também dá para editar: segure o dedo num card, ou Ajustes → Editar a tela.</p>
+    <div class="card"><h3 style="margin-top:0">Modelos prontos</h3><div class="row">${LTPL.map((t, i) => `<button class="btn n" data-ltpl="${i}" title="${esc(t.desc)}">${esc(t.name)}</button>`).join('')}</div>
+      <p class="note">O modelo substitui a arrumação abaixo; nada muda no tablet até você salvar.</p></div>
+    <div class="row" style="margin:16px 0 6px">${tabs}<span style="flex:1"></span>
+      <button class="btn n" data-ladp="cols">+ Página</button>${kinds.includes('deck') ? '' : '<button class="btn n" data-ladp="deck">+ Deck</button>'}${kinds.includes('tarefas') ? '' : '<button class="btn n" data-ladp="tarefas">+ Tarefas</button>'}</div>
+    <div class="card"><div class="row"><label>Nome da página<input id="lpname" maxlength="24" value="${esc(p.name)}"></label>
+      <button class="btn n" data-lmv="-">← Mover</button><button class="btn n" data-lmv="+">Mover →</button><button class="btn red n" data-lrmp>Remover página</button></div>${body}</div>
+    <div class="row" style="margin-top:16px"><button class="btn go n" id="lsave">Salvar no tablet</button><button class="btn n" id="lreset"${LDIRTY ? '' : ' disabled'}>Descartar mudanças</button>${LDIRTY ? '<span class="pill warn">não salvo</span>' : ''}</div><p class="err"></p>`;
+}
+function lrender() { LDIRTY = true; $('main').innerHTML = layoutView(); }
+function lfail(msg) { const e = document.querySelector('main .err'); if (e) e.textContent = msg; else toast(msg); }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-lpg],[data-lcol],[data-lrm],[data-ltpl],[data-ladp],[data-lmv],[data-lrmp],#lsave,#lreset'); if (!b || !LE) return;
+  e.stopImmediatePropagation();
+  const d = b.dataset, p = LE.pages[LPAGE];
+  if (d.lpg) { LPAGE = +d.lpg; $('main').innerHTML = layoutView(); return; }
+  if (d.lcol) {
+    if (d.lcol === '+') { if (p.cols.length >= 4) return lfail('No máximo 4 colunas'); p.cols.push({ w: 1, items: [] }); }
+    else { if (p.cols.length <= 1) return lfail('A página precisa de pelo menos 1 coluna');
+      const last = p.cols[p.cols.length - 1], prev = p.cols[p.cols.length - 2];
+      if (prev.items.length + last.items.length > 8) return lfail('A coluna ao lado ficaria com mais de 8 widgets'); prev.items.push(...last.items); p.cols.pop(); }
+    return lrender();
+  }
+  if (d.lrm) { const [ci, wi] = d.lrm.split(':').map(Number); p.cols[ci].items.splice(wi, 1); return lrender(); }
+  if (d.ltpl) { if (!confirm('Trocar a arrumação pelo modelo ' + LTPL[+d.ltpl].name + '?')) return; LE = JSON.parse(JSON.stringify(LTPL[+d.ltpl].layout)); LPAGE = 0; return lrender(); }
+  if (d.ladp) {
+    if (LE.pages.length >= 8) return lfail('No máximo 8 páginas');
+    let id = d.ladp === 'cols' ? 'p' + (LE.pages.length + 1) : d.ladp; while (LE.pages.some(q => q.id === id)) id += 'x';
+    LE.pages.splice(LPAGE + 1, 0, d.ladp === 'cols' ? { id, name: 'Página ' + (LE.pages.length + 1), kind: 'cols', cols: [{ w: 1, items: [] }, { w: 1, items: [] }] } : { id, name: d.ladp === 'deck' ? 'Deck' : 'Tarefas', kind: d.ladp });
+    LPAGE++; return lrender();
+  }
+  if (d.lmv) { const to = LPAGE + (d.lmv === '+' ? 1 : -1); if (to < 0 || to >= LE.pages.length) return; LE.pages.splice(to, 0, LE.pages.splice(LPAGE, 1)[0]); LPAGE = to; return lrender(); }
+  if (d.lrmp !== undefined) {
+    if (LE.pages.length <= 1) return lfail('O tablet precisa de pelo menos uma página');
+    if ((p.cols || []).some(c => c.items.some(w => lcat(w.type).fixed))) return lfail('Esta página tem as autorizações: mova-as para outra página antes');
+    LE.pages.splice(LPAGE, 1); LPAGE = Math.max(0, LPAGE - 1); return lrender();
+  }
+  if (b.id === 'lreset') { LE = null; return show('layout'); }
+  if (b.id === 'lsave') {
+    b.disabled = true;
+    api('POST', 'layout', LE).then(() => { LDIRTY = false; LE = null; toast('Salvo. O tablet muda sozinho em alguns segundos.'); return show('layout'); })
+      .catch(err => { b.disabled = false; lfail(err.message); });
+  }
+}, true);
+document.addEventListener('change', e => {
+  const t = e.target; if (!LE || !t.closest('main')) return;
+  const p = LE.pages[LPAGE];
+  if (t.id === 'lpname') { p.name = t.value.trim().slice(0, 24) || p.name; return lrender(); }
+  if (t.dataset.lw) { p.cols[+t.dataset.lw].w = +t.value; return lrender(); }
+  if (t.dataset.lsz) { const [ci, wi] = t.dataset.lsz.split(':').map(Number); p.cols[ci].items[wi].size = t.value; return lrender(); }
+  if (t.dataset.ladd && t.value) {
+    const c = p.cols[+t.dataset.ladd]; if (c.items.length >= 8) return lfail('Essa coluna já tem 8 widgets');
+    c.items.push({ id: 'w-' + t.value, type: t.value, size: lcat(t.value).default }); return lrender();
+  }
+});
+document.addEventListener('dragstart', e => { const w = e.target.closest && e.target.closest('.lw'); if (!w) return; LDRAG = [+w.dataset.ci, +w.dataset.wi]; e.dataTransfer.effectAllowed = 'move'; w.classList.add('drag'); });
+document.addEventListener('dragover', e => { if (LDRAG && e.target.closest('.lcol')) { e.preventDefault(); document.querySelectorAll('.lcol').forEach(c => c.classList.toggle('over', c === e.target.closest('.lcol'))); } });
+document.addEventListener('dragend', () => { LDRAG = null; document.querySelectorAll('.lcol.over,.lw.drag').forEach(c => c.classList.remove('over', 'drag')); });
+document.addEventListener('drop', e => {
+  const col = e.target.closest('.lcol'); if (!LDRAG || !col) return; e.preventDefault();
+  const p = LE.pages[LPAGE], [fc, fw] = LDRAG, tc = +col.dataset.ci, to = p.cols[tc];
+  if (tc !== fc && to.items.length >= 8) { LDRAG = null; return lfail('Essa coluna já tem 8 widgets'); }
+  // the drop position: before the first widget whose middle is below the pointer
+  let at = [...col.querySelectorAll('.lw')].findIndex(el => { const r = el.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+  if (at < 0) at = to.items.length;
+  const [it] = p.cols[fc].items.splice(fw, 1);
+  if (tc === fc && fw < at) at--;
+  to.items.splice(at, 0, it); LDRAG = null; lrender();
+});
 
 if (!KEY) $('main').innerHTML = '<h2>Link incompleto</h2><p class="lead">Abra a página pelo link que o <code>mirante setup</code> mostrou no terminal.</p>';
 else load().catch(e => { $('main').innerHTML = `<h2>Não consegui carregar</h2><p class="lead">${esc(e.message)}</p>`; });

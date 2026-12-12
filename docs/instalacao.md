@@ -36,7 +36,8 @@ Num servidor sem tela (Linux por SSH), rode `mirante setup --no-open`, veja a po
 abra um túnel com a mesma porta dos dois lados: `ssh -L 54321:127.0.0.1:54321 servidor`. Depois abra o endereço
 completo (com a chave) no navegador do seu computador.
 
-Telas do servidor: **Conexão**, **Tablets** (QR code de pareamento), **Computadores** (convites), **Agendas**,
+Telas do servidor: **Conexão**, **Tablets** (QR code de pareamento), **Tela do tablet** (páginas, colunas e
+widgets; arraste para arrumar), **Computadores** (convites), **Agendas**,
 **Trello** (chave, token e escolha do quadro e das colunas), **Clima**, **Sites vigiados** e **Serviço**. Telas de
 cada computador: **Coletor** (servidor, Docker, GitHub Actions), **Botões do deck**, **Ferramentas de IA**,
 **Permissões do Mac** e **Assinatura do Mac**. Cada mudança no servidor o reinicia sozinha.
@@ -68,6 +69,11 @@ Tela de Início guarda o acesso separado do Safari). **Android:** abra no Chrome
 
 Para parear, toque em **Parear tablet** na página de configuração e aponte a câmera do tablet para o QR code, ou
 digite o código (vale 10 minutos, uma vez). No terminal do servidor: `mirante pair`.
+
+**Arrumar a tela.** Na tela **Tela do tablet**, arraste os widgets entre as colunas, escolha o tamanho (pequeno,
+médio ou grande), crie páginas e aplique um modelo pronto; depois de salvar, o tablet muda sozinho em alguns
+segundos. No próprio tablet: segure o dedo num card (ou Ajustes → Editar a tela) e use as setas, o tamanho e o ×.
+O widget de autorizações fica sempre na tela. A arrumação fica em `~/.local/state/mirante/layout.json` no servidor.
 
 ## 5. Ferramentas de IA
 

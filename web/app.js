@@ -1,6 +1,8 @@
 'use strict';
 {
-const $ = id => document.getElementById(id);
+// a widget that is not on the screen gets a detached stand-in, so its drawing code simply has nowhere to draw
+const STUBS = {};
+const $ = id => document.getElementById(id) || STUBS[id] || (STUBS[id] = document.createElement('div'));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => String(n).padStart(2, '0');
 const hm = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
@@ -180,7 +182,7 @@ function agenda() {
     $('next').innerHTML = `<div class="lbl">PRÓXIMA · em ${dur(left)}<span class="more">›</span></div>${ringOn ? cdRing(left) : ''}<div${ringOn ? ' class="wring"' : ''}><h3>${esc(nxt.n)}</h3><p>${hm(nxt.s)}–${hm(nxt.e)} · ${esc(place(nxt))}</p></div>` + (left < 10 * MIN ? joinBtn(nxt) : '');
   }
   nx.dataset.ev = show ? show.id : '';
-  if (!show) nx.innerHTML = ACC.length ? '<div class="lbl">AGENDA</div><h3>Nada nos próximos dias</h3>' : '<div class="lbl">AGENDA</div><h3>Agenda não configurada</h3><p>No servidor: mirante server calendar add NOME "#cor"</p>';
+  if (!show) nx.innerHTML = ACC.length ? '<div class="lbl">AGENDA</div><h3>Nada nos próximos dias</h3>' : '<div class="lbl">AGENDA</div><h3>Agenda não configurada</h3><p>No servidor: mirante setup → Agendas</p>';
   }
   $('agenda').innerHTML = evRows(EVENTS.filter(e => +e.e > now && e.s - now < 3 * D));
   $('legend').innerHTML = ACC.map(a => `<span><i class="dot" style="background:${a.c}"></i>${a.id}</span>`).join('');
@@ -281,7 +283,7 @@ function openSheet(kind, arg) { cur = { kind, arg }; $('modal').classList.add('o
 function closeSheet() { cur = null; $('modal').classList.remove('open'); }
 function sheet() {
   if (!cur) return;
-  const el = $('sheet'), top = el.scrollTop, B = { event: evSheet, week: weekSheet, approval: apSheet, session: ssSheet, limit: limSheet, pc: pcSheet, tile: tileSheet, add: addSheet, meet: meetSheet, tcard: tcSheet, info: infoSheet, wx: wxSheet, svc: svSheet, svall: svAllSheet, set: setSheet }[cur.kind];
+  const el = $('sheet'), top = el.scrollTop, B = { event: evSheet, week: weekSheet, approval: apSheet, session: ssSheet, limit: limSheet, pc: pcSheet, tile: tileSheet, add: addSheet, meet: meetSheet, tcard: tcSheet, info: infoSheet, wx: wxSheet, svc: svSheet, svall: svAllSheet, set: setSheet, lpage: lpageSheet, wadd: waddSheet, tpl: tplSheet }[cur.kind];
   const out = B(cur.arg); if (!out) { closeSheet(); return; }
   el.innerHTML = `<button class="x" data-close aria-label="Fechar">×</button>` + out.html;
   out.after && out.after(); el.scrollTop = top;
@@ -488,7 +490,7 @@ const tcard = (c, ln) => `<button class="tc" data-tc="${c.id}">${c.labels.length
   <b>${esc(c.n)}</b>${ln ? `<span class="ln">${esc(c.list)}</span>` : ''}${c.due ? `<span class="due ${dueCls(c.due)}"><i data-lucide="clock"></i>${esc(dueTxt(c.due))}</span>` : ''}</button>`;
 function renderTrello() {
   if (!TBOARD) { $('tsum').textContent = ''; $('tviews').innerHTML = ''; $('tfilters').innerHTML = '';
-    $('tcols').innerHTML = '<div class="colm"><div class="empty">O Trello não está configurado no servidor (trello em server.json).</div></div>'; return; }
+    $('tcols').innerHTML = '<div class="colm"><div class="empty">O Trello não está configurado. No servidor: mirante setup → Trello.</div></div>'; return; }
   const open = TCARDS.filter(c => c.list !== TDONE), v = TCARDS.filter(c => !tfilter || c.labels.some(l => l[0] === tfilter));
   const byDue = (a, b) => (a.due ? +a.due : 9e15) - (b.due ? +b.due : 9e15);
   const week = open.filter(c => c.due && ddays(c.due) <= 7).length;
@@ -687,7 +689,7 @@ function svAllSheet() {
   return { html: `<div class="who">Docker, CI e sites</div><h3>Serviços</h3><p class="lead">${list.filter(s => s.state === 'ok').length} de ${list.length} ok · toque em um para ver o detalhe</p>
     ${list.map(s => `<button class="ss tap" data-sv="${esc(s.key)}"><i class="dot" style="background:${SVC[s.state][0]}"></i><i data-lucide="${s.kind === 'docker' ? 'container' : s.kind === 'ci' ? 'git-branch' : 'globe'}" style="width:18px;height:18px;color:var(--mute)"></i>
       <span class="p">${esc(svName(s))}<small>${esc(s.detail || SVC[s.state][1])}</small></span><span class="a" style="color:${SVC[s.state][0]}">${SVC[s.state][1]}</span></button>`).join('')}
-    <p class="note" style="margin-top:10px">Os sites são vigiados pelo servidor a cada minuto; o Docker e o CI, pelo agente de cada computador. Para mudar a lista: <code>mirante server check add|rm|ls</code> no servidor e <code>"ci"</code> no agent.json do Mac.</p>`, after: icons };
+    <p class="note" style="margin-top:10px">Os sites são vigiados pelo servidor a cada minuto; o Docker e o CI, pelo agente de cada computador. Para mudar a lista: <code>mirante setup</code> → Sites vigiados (no servidor) e → Coletor (em cada computador).</p>`, after: icons };
 }
 function svSheet(key) {
   const s = SERVICES.find(x => x.key === key); if (!s) return null;
@@ -824,6 +826,7 @@ function setSheet() {
   const times = Array.from({ length: 48 }, (_, i) => pad(Math.floor(i / 2)) + ':' + (i % 2 ? '30' : '00'));
   const sel = (k, arr) => `<select data-pref="${k}">${arr.map(([v, n]) => `<option value="${v}"${String(PREF[k]) === String(v) ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
   return { html: `<div class="who">Ajustes deste tablet</div><h3>Avisos e modo noite</h3>
+    <div class="box hint" style="display:flex;align-items:center;gap:14px"><p style="margin:0;flex:1"><b>Arrumar a tela</b><br>Mover, aumentar, tirar e pôr widgets, páginas e colunas. Também dá para segurar o dedo num card.</p><button class="btn ghost" data-editlayout>Editar a tela</button></div>
     ${STANDALONE ? '' : ANDROID ? `<div class="box hint"><b>Instale como app</b><p>No Chrome, toque no menu <b>⋮</b> e em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>). O Mirante abre em tela cheia, sem as barras do navegador.</p></div>` : `<div class="box hint"><b>Instale na Tela de Início</b><p>No Safari, toque em <b>Compartilhar</b> (o quadrado com a seta, ao lado do endereço) e depois em <b>Adicionar à Tela de Início</b>. O Mirante abre em tela cheia, sem as barras do Safari. Na primeira vez ele pede um novo pareamento: gere um código na página de configuração (<code>mirante setup</code>) ou com <code>mirante pair</code> no servidor.</p></div>`}
     ${window.isSecureContext ? '' : `<div class="box hint"><b>A tela não fica acesa sozinha</b><p>Sem HTTPS o navegador não deixa o Mirante manter a tela ligada. Desligue o bloqueio automático nos ajustes do tablet (no iPad: Ajustes → Tela e Brilho → Bloqueio Automático → Nunca).</p></div>`}
     <h5>SONS</h5><div class="box prefs">
@@ -846,14 +849,191 @@ document.addEventListener('change', e => {
 });
 $('night').addEventListener('click', () => { wakeUp(); });
 
-/* ---------- pages ---------- */
-const pagesEl = $('pages'), PAGE_IDS = ['painel', 'deck', 'tarefas'];
+/* ---------- layout: pages of widgets, built from the server's layout.json ---------- */
+// the catalog matches internal/model/layout.go (a Go test checks the types)
+const WIDGETS = {
+  clock: { name: 'Relógio', sizes: ['m'], def: 'm', html: () => `<div class="clock"><div class="status" id="status"></div><div class="time num" id="time">--:--</div><div class="date" id="date"></div><button class="wx" id="wx" hidden aria-label="Previsão do tempo"></button></div>` },
+  meeting: { name: 'Próxima reunião', sizes: ['m'], def: 'm', html: () => `<div class="card next tap" id="next" role="button" tabindex="0"></div>` },
+  agenda: { name: 'Agenda', sizes: ['s', 'm', 'l'], def: 'l', html: () => `<div class="card grow agc"><div class="hd tap" id="agHead" role="button" tabindex="0" style="color:var(--blue)">AGENDA <small>semana</small><span class="more">›</span></div><div class="list ag" id="agenda"></div><div class="legend" id="legend"></div></div>` },
+  approvals: { name: 'Autorizações', sizes: ['m'], def: 'm', fixed: true, html: () => `<div id="approval"></div>` },
+  services: { name: 'Serviços', sizes: ['m'], def: 'm', html: () => `<div class="card svc tap" id="svc" role="button" tabindex="0" hidden><span class="svh">SERVIÇOS</span><div class="svlist" id="svlist"></div><small id="svsum"></small></div>` },
+  sessions: { name: 'Sessões de IA', sizes: ['s', 'm', 'l'], def: 'l', html: () => `<div class="card grow"><div class="hd" style="color:var(--claude);margin-bottom:2px;min-height:26px">SESSÕES<span id="jump" class="jumpw"></span></div><div class="ssum" id="sum"></div><div class="list" id="sessions"></div></div>` },
+  limits: { name: 'Limites de uso', sizes: ['m'], def: 'm', html: () => `<div class="card"><div class="hd">LIMITES <button class="info" data-info="limits" aria-label="Como ler os limites"><i data-lucide="info"></i></button><small style="margin-left:auto" id="upd"></small></div><div class="brand" id="brand"></div><div class="lim" id="limits"></div><div class="limleg"><i class="u"></i>usado <i class="t"></i>tempo da janela que já passou</div></div>` },
+  computers: { name: 'Computadores', sizes: ['m', 'l'], def: 'l', html: () => `<div class="pcs" id="pcs"></div>` }
+};
+const WDESC = { clock: 'Hora, data, clima e o resumo do que precisa de você', meeting: 'A reunião que está acontecendo ou a próxima, com os controles', agenda: 'Compromissos de hoje e dos próximos dias',
+  approvals: 'Os pedidos de Permitir / Negar; sempre presente', services: 'Sites vigiados, containers e CI, em bolinhas', sessions: 'O que está trabalhando, o que terminou e o que espera você',
+  limits: 'Janelas de 5 horas e semanal, com a projeção', computers: 'CPU, memória, discos e rede de cada computador' };
+const SIZE_NAME = { s: 'P', m: 'M', l: 'G' };
+const wdef = (t, size) => ({ id: 'w-' + t, type: t, size });
+const DEFAULT_LAYOUT = { version: 1, pages: [
+  { id: 'painel', name: 'Painel', kind: 'cols', cols: [
+    { w: .92, items: [wdef('clock', 'm'), wdef('meeting', 'm'), wdef('agenda', 'l')] },
+    { w: 1.12, items: [wdef('approvals', 'm'), wdef('services', 'm'), wdef('sessions', 'l')] },
+    { w: 1, items: [wdef('limits', 'm'), wdef('computers', 'l')] }] },
+  { id: 'deck', name: 'Deck', kind: 'deck' }, { id: 'tarefas', name: 'Tarefas', kind: 'tarefas' }] };
+const LAYOUT_SLOT = 'mirante.layout.v1';
+const clone = o => JSON.parse(JSON.stringify(o));
+let LAYOUT = (() => { try { const l = JSON.parse(localStorage.getItem(LAYOUT_SLOT) || 'null'); if (l && l.pages && l.pages.length) return l; } catch (e) {} return clone(DEFAULT_LAYOUT); })();
+let layoutKey = '', EDIT = null, PAGE_IDS = [];
+const pagesEl = $('pages');
 const pageIdx = () => Math.round(pagesEl.scrollLeft / Math.max(1, pagesEl.clientWidth));
+
+function widgetHTML(w) {
+  const W = WIDGETS[w.type]; if (!W) return '';
+  const edit = EDIT ? `<div class="wedit"><b>${esc(W.name)}</b><button data-we="up" data-w="${esc(w.id)}" aria-label="Subir">↑</button><button data-we="down" data-w="${esc(w.id)}" aria-label="Descer">↓</button><button data-we="left" data-w="${esc(w.id)}" aria-label="Coluna da esquerda">←</button><button data-we="right" data-w="${esc(w.id)}" aria-label="Coluna da direita">→</button>${W.sizes.length > 1 ? `<button data-we="size" data-w="${esc(w.id)}" aria-label="Tamanho">${SIZE_NAME[w.size] || 'M'}</button>` : ''}${W.fixed ? '' : `<button class="rm" data-we="rm" data-w="${esc(w.id)}" aria-label="Remover">×</button>`}</div>` : '';
+  return `<div class="wg w-${esc(w.size || W.def)}" data-wid="${esc(w.id)}" data-type="${esc(w.type)}">${edit}${W.html()}</div>`;
+}
+function pageHTML(p, pi) {
+  const id = esc(p.id);
+  if (p.kind === 'deck') return `<section class="page deck" id="pg-${id}" data-pid="${id}"><div class="dhead"><h2>${esc(p.name || 'Deck')}</h2><div class="seg" id="tabs" role="tablist"></div><div class="mbar" id="dmeet"></div><p id="dhint">Toque para executar · segure para ver detalhes</p></div><div class="dgrid" id="dgrid"></div></section>`;
+  if (p.kind === 'tarefas') return `<section class="page tq" id="pg-${id}" data-pid="${id}"><div class="dhead"><h2 id="ttitle">Tarefas</h2><div class="seg" id="tviews" role="tablist"></div><p id="tsum"></p></div><div class="seg chips" id="tfilters"></div><div class="cols" id="tcols"></div></section>`;
+  const cols = (p.cols || []).map(c => `minmax(0,${+c.w || 1}fr)`).join(' ');
+  return `<section class="page cpage" id="pg-${id}" data-pid="${id}" style="--cols:${cols}">${(p.cols || []).map((c, ci) => `<section class="col" data-ci="${ci}">` +
+    `<div class="cedit"><button data-wc="-" data-pc="${pi}:${ci}" aria-label="Coluna mais estreita">−</button>largura<button data-wc="+" data-pc="${pi}:${ci}" aria-label="Coluna mais larga">+</button></div>` +
+    c.items.map(widgetHTML).join('') + `<button class="wadd" data-wadd="${pi}:${ci}">+ Widget</button></section>`).join('')}</section>`;
+}
+// buildPages draws the pages from the layout (or from the copy being edited) and fills them with the current data
+function buildPages() {
+  const L = EDIT || LAYOUT, keep = PAGE_IDS[pageIdx()];
+  pagesEl.innerHTML = L.pages.map(pageHTML).join('');
+  PAGE_IDS = L.pages.map(p => p.id);
+  $('dots').innerHTML = L.pages.map((p, i) => `<button data-go="${i}" aria-label="${esc(p.name)}"><i></i></button>`).join('');
+  const first = pagesEl.querySelector('.cpage');
+  if (first) first.lastElementChild.insertAdjacentHTML('beforeend', `<div class="sample" id="sample"${DEMO ? '' : ' hidden'}>Dados de exemplo · toque em qualquer card para ver detalhes</div>`);
+  if (!DEMO && ERRS.length) { $('sample').textContent = ERRS.join(' · '); $('sample').hidden = false; }
+  document.body.classList.toggle('editing', !!EDIT); $('ebar').hidden = !EDIT;
+  render(); clock(); renderDeck(); deckMeet(); renderTrello(); icons();
+  const k = Math.max(0, PAGE_IDS.indexOf(keep)); goPage(k, false); syncDots();
+}
 function goPage(i, smooth = true) { pagesEl.scrollTo({ left: i * pagesEl.clientWidth, behavior: smooth ? 'smooth' : 'auto' }); }
 function syncDots() { const i = pageIdx(); document.querySelectorAll('#dots button').forEach((b, k) => b.classList.toggle('act', k === i));
-  const h = i ? '#' + PAGE_IDS[i] : ''; if (location.hash !== h) try { history.replaceState(null, '', h || location.pathname + location.search); } catch (e) {} }
+  const h = i ? '#' + PAGE_IDS[i] : ''; if (!EDIT && location.hash !== h) try { history.replaceState(null, '', h || location.pathname + location.search); } catch (e) {} }
 pagesEl.addEventListener('scroll', () => { clearTimeout(pagesEl._t); pagesEl._t = setTimeout(syncDots, 80); });
 window.addEventListener('hashchange', () => goPage(Math.max(0, PAGE_IDS.indexOf(location.hash.slice(1)))));
+function useLayout(l) {                                       // a layout from the server
+  const k = JSON.stringify(l); if (k === layoutKey) return;
+  layoutKey = k; LAYOUT = l; try { localStorage.setItem(LAYOUT_SLOT, k); } catch (e) {}
+  if (!EDIT) buildPages();
+}
+
+/* ---------- editing the layout on the tablet ---------- */
+function enterEdit() { if (EDIT) return; closeSheet(); EDIT = clone(LAYOUT); buildPages(); toast('Editando: use as setas, o tamanho e o ×; depois toque em Salvar'); }
+function leaveEdit() { EDIT = null; buildPages(); }
+function findW(id) {
+  for (let pi = 0; pi < EDIT.pages.length; pi++) { const p = EDIT.pages[pi]; if (!p.cols) continue;
+    for (let ci = 0; ci < p.cols.length; ci++) { const wi = p.cols[ci].items.findIndex(x => x.id === id); if (wi >= 0) return { p, pi, ci, wi, col: p.cols[ci] }; } }
+  return null;
+}
+const placed = t => EDIT.pages.some(p => (p.cols || []).some(c => c.items.some(w => w.type === t)));
+function editWidget(op, id) {
+  const f = findW(id); if (!f) return;
+  const it = f.col.items[f.wi], W = WIDGETS[it.type];
+  if (op === 'up' && f.wi > 0) f.col.items.splice(f.wi - 1, 0, f.col.items.splice(f.wi, 1)[0]);
+  if (op === 'down' && f.wi < f.col.items.length - 1) f.col.items.splice(f.wi + 1, 0, f.col.items.splice(f.wi, 1)[0]);
+  if (op === 'left' || op === 'right') {
+    const to = f.p.cols[f.ci + (op === 'left' ? -1 : 1)];
+    if (!to) return toast(op === 'left' ? 'Já está na primeira coluna' : 'Já está na última coluna');
+    if (to.items.length >= 8) return toast('Essa coluna já tem 8 widgets');
+    f.col.items.splice(f.wi, 1); to.items.splice(Math.min(f.wi, to.items.length), 0, it);
+  }
+  if (op === 'size') { const i = W.sizes.indexOf(it.size); it.size = W.sizes[(i + 1) % W.sizes.length]; }
+  if (op === 'rm') { if (W.fixed) return toast('As autorizações ficam sempre na tela: é por elas que você responde aos pedidos'); f.col.items.splice(f.wi, 1); }
+  buildPages();
+}
+function editColumn(op, pc) {
+  const [pi, ci] = pc.split(':').map(Number), c = EDIT.pages[pi] && EDIT.pages[pi].cols[ci]; if (!c) return;
+  c.w = Math.round(Math.min(1.6, Math.max(.6, (+c.w || 1) + (op === '+' ? .15 : -.15))) * 20) / 20; buildPages();
+}
+function curPage() { return EDIT.pages[Math.min(pageIdx(), EDIT.pages.length - 1)]; }
+function newPageId() { let n = EDIT.pages.length + 1; while (EDIT.pages.some(p => p.id === 'p' + n)) n++; return 'p' + n; }
+function editPage(op, arg) {
+  const pi = EDIT.pages.indexOf(curPage()), p = EDIT.pages[pi];
+  const hasFixed = q => (q.cols || []).some(c => c.items.some(w => WIDGETS[w.type] && WIDGETS[w.type].fixed));
+  if (op === 'name') { p.name = String(arg).trim().slice(0, 24) || p.name; buildPages(); return; }
+  if (op === 'addcol') { if (p.cols.length >= 4) return toast('No máximo 4 colunas'); p.cols.push({ w: 1, items: [] }); }
+  if (op === 'rmcol') {
+    if (p.cols.length <= 1) return toast('A página precisa de pelo menos 1 coluna');
+    const last = p.cols[p.cols.length - 1], prev = p.cols[p.cols.length - 2];
+    if (prev.items.length + last.items.length > 8) return toast('A coluna ao lado ficaria com mais de 8 widgets: tire alguns antes');
+    prev.items.push(...last.items); p.cols.pop();
+  }
+  if (op === 'left' && pi > 0) { EDIT.pages.splice(pi - 1, 0, EDIT.pages.splice(pi, 1)[0]); buildPages(); goPage(pi - 1, false); syncDots(); sheet(); return; }
+  if (op === 'right' && pi < EDIT.pages.length - 1) { EDIT.pages.splice(pi + 1, 0, EDIT.pages.splice(pi, 1)[0]); buildPages(); goPage(pi + 1, false); syncDots(); sheet(); return; }
+  if (op === 'rm') {
+    if (EDIT.pages.length <= 1) return toast('O painel precisa de pelo menos uma página');
+    if (hasFixed(p)) return toast('Esta página tem as autorizações: mova-as para outra página antes');
+    EDIT.pages.splice(pi, 1); closeSheet(); buildPages(); return;
+  }
+  if (op === 'add') {
+    if (EDIT.pages.length >= 8) return toast('No máximo 8 páginas');
+    const np = arg === 'cols' ? { id: newPageId(), name: 'Página ' + (EDIT.pages.length + 1), kind: 'cols', cols: [{ w: 1, items: [] }, { w: 1, items: [] }] }
+      : { id: arg === 'deck' ? 'deck' : 'tarefas', name: arg === 'deck' ? 'Deck' : 'Tarefas', kind: arg };
+    if (EDIT.pages.some(q => q.id === np.id)) np.id = newPageId();
+    EDIT.pages.splice(pi + 1, 0, np); closeSheet(); buildPages(); goPage(pi + 1, false); syncDots(); return;
+  }
+  buildPages(); sheet();
+}
+function lpageSheet() {
+  if (!EDIT) return null;
+  const p = curPage(), kinds = EDIT.pages.map(q => q.kind);
+  return { html: `<div class="who">Editando a tela</div><h3>Página ${EDIT.pages.indexOf(p) + 1} de ${EDIT.pages.length}</h3>
+    <div class="lrow"><input id="lp-name" maxlength="24" value="${esc(p.name || '')}" aria-label="Nome da página"><button class="btn ghost" data-lp="left">← Mover</button><button class="btn ghost" data-lp="right">Mover →</button></div>
+    ${p.kind === 'cols' ? `<div class="lrow"><span style="margin-right:auto">${p.cols.length} coluna${p.cols.length > 1 ? 's' : ''}</span><button class="btn ghost" data-lp="rmcol">− Coluna</button><button class="btn ghost" data-lp="addcol">+ Coluna</button></div>` : `<p class="lead">${p.kind === 'deck' ? 'O deck de atalhos' : 'O quadro de tarefas do Trello'} ocupa a página inteira.</p>`}
+    <div class="lrow"><button class="btn ghost" data-lp="rm" style="color:var(--red)">Remover esta página</button></div>
+    <h5>ADICIONAR PÁGINA DEPOIS DESTA</h5><div class="lopts">
+      <button data-lp="add" data-k="cols"><b>Colunas de widgets</b><small>Uma página nova com 2 colunas vazias</small></button>
+      <button data-lp="add" data-k="deck"${kinds.includes('deck') ? ' disabled' : ''}><b>Deck de atalhos</b><small>${kinds.includes('deck') ? 'Já existe' : 'Os botões que abrem apps e sites no computador'}</small></button>
+      <button data-lp="add" data-k="tarefas"${kinds.includes('tarefas') ? ' disabled' : ''}><b>Tarefas</b><small>${kinds.includes('tarefas') ? 'Já existe' : 'O quadro do Trello'}</small></button></div>`,
+    after: () => { $('lp-name').onchange = e => editPage('name', e.target.value); } };
+}
+function waddSheet(pc) {
+  if (!EDIT) return null;
+  const opts = Object.entries(WIDGETS).map(([t, W]) => `<button data-addw="${t}" data-pc="${esc(pc)}"${placed(t) ? ' disabled' : ''}><b>${esc(W.name)}</b><small>${placed(t) ? 'Já está na tela' : esc(WDESC[t] || '')}</small></button>`).join('');
+  return { html: `<div class="who">Editando a tela</div><h3>Adicionar widget</h3><p class="lead">Cada widget aparece uma vez. Mais tipos (GitHub, webhook, pomodoro…) vêm nas próximas versões.</p><div class="lopts">${opts}</div>` };
+}
+let TPLS = null;
+function tplSheet() {
+  if (!EDIT) return null;
+  if (!TPLS) { TPLS = [{ id: 'padrao', name: 'Padrão', desc: 'Tudo numa página: agenda, sessões, limites e computadores; depois o deck e as tarefas.', layout: DEFAULT_LAYOUT }];
+    if (!DEMO) api('GET', 'api/layout').then(d => { TPLS = d.templates || TPLS; sheet(); }).catch(() => {}); }
+  return { html: `<div class="who">Editando a tela</div><h3>Modelos prontos</h3><p class="lead">O modelo substitui a arrumação que está sendo editada. Nada é salvo até você tocar em Salvar.</p>
+    <div class="lopts">${TPLS.map((t, i) => `<button data-tpl="${i}"><b>${esc(t.name)}</b><small>${esc(t.desc || '')}</small></button>`).join('')}</div>` };
+}
+function saveEdit() {
+  const l = EDIT;
+  if (DEMO) { LAYOUT = l; EDIT = null; buildPages(); toast('Tela salva (demonstração: só neste navegador)'); return; }
+  api('PUT', 'api/layout', l).then(saved => { EDIT = null; layoutKey = ''; useLayout(saved); if (!EDIT) buildPages(); toast('Tela salva'); }).catch(e => toast(e.message));
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-we],[data-wc],[data-wadd],[data-eb],[data-lp],[data-addw],[data-tpl],[data-editlayout]'); if (!t) return;
+  e.stopPropagation(); e.preventDefault();
+  const d = t.dataset;
+  if (d.editlayout !== undefined) return enterEdit();
+  if (!EDIT) return;
+  if (d.we) return editWidget(d.we, d.w);
+  if (d.wc) return editColumn(d.wc, d.pc);
+  if (d.wadd) return openSheet('wadd', d.wadd);
+  if (d.addw) {
+    const [pi, ci] = d.pc.split(':').map(Number), c = EDIT.pages[pi].cols[ci];
+    if (c.items.length >= 8) return toast('Essa coluna já tem 8 widgets');
+    c.items.push({ id: 'w-' + d.addw, type: d.addw, size: WIDGETS[d.addw].def }); closeSheet(); buildPages(); return;
+  }
+  if (d.lp) return editPage(d.lp, d.k);
+  if (d.tpl) { const tp = TPLS[+d.tpl]; if (tp) { EDIT = clone(tp.layout); closeSheet(); buildPages(); goPage(0, false); syncDots(); toast(`Modelo ${tp.name}: toque em Salvar para usar`); } return; }
+  if (d.eb === 'page') return openSheet('lpage');
+  if (d.eb === 'tpl') return openSheet('tpl');
+  if (d.eb === 'cancel') return leaveEdit();
+  if (d.eb === 'save') return saveEdit();
+}, true);
+// a long press on a widget starts editing
+let lw = null, lwX = 0, lwY = 0, lwFired = false;
+document.addEventListener('pointerdown', e => { if (EDIT) return; const t = e.target.closest('.cpage .wg'); if (!t) return; lwX = e.clientX; lwY = e.clientY;
+  lw = setTimeout(() => { lw = null; lwFired = true; if (navigator.vibrate) navigator.vibrate(15); enterEdit(); }, 700); });
+document.addEventListener('pointermove', e => { if (lw && Math.hypot(e.clientX - lwX, e.clientY - lwY) > 10) { clearTimeout(lw); lw = null; } });
+['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { clearTimeout(lw); lw = null; }));
+document.addEventListener('click', e => { if (lwFired) { lwFired = false; e.stopPropagation(); e.preventDefault(); } }, true);
+document.addEventListener('contextmenu', e => { if (e.target.closest('.cpage .wg')) e.preventDefault(); });
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
@@ -902,7 +1082,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeSheet();
-  if (!cur && !e.target.matches('input,select') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) goPage(Math.max(0, Math.min(2, pageIdx() + (e.key === 'ArrowRight' ? 1 : -1))));
+  if (!cur && !e.target.matches('input,select') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) goPage(Math.max(0, Math.min(PAGE_IDS.length - 1, pageIdx() + (e.key === 'ArrowRight' ? 1 : -1))));
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button]')) { e.preventDefault(); e.target.click(); }
 });
 let tt;
@@ -927,6 +1107,7 @@ const two = a => a && a.length > 1 ? a : [a && a.length ? a[0] : 0, a && a.lengt
 let deckKey = '', boardKey = '', errKey = '';
 
 function apply(s) {
+  if (s.layout && s.layout.pages) useLayout(s.layout);
   const now = Date.now(), skew = now - s.now, T = t => t + skew;
   ACC = s.calendars.map(c => ({ id: c.name, c: c.color }));
   EVENTS = s.events.map(e => ({ id: e.id, s: new Date(T(e.start)), e: new Date(T(e.end)), n: e.title || '(sem título)', acc: e.cal, where: e.where || '', link: e.link || '', people: e.people || [], desc: e.desc || '' }));
@@ -1027,7 +1208,7 @@ async function keepAwake() {
 document.addEventListener('visibilitychange', keepAwake);
 document.addEventListener('pointerdown', keepAwake, { passive: true });   // some browsers only grant it after a tap
 keepAwake();
-render(); clock(); renderDeck(); deckMeet(); renderTrello();
+buildPages();
 { const k = PAGE_IDS.indexOf(location.hash.slice(1)); if (k > 0) goPage(k, false); } syncDots();
 setInterval(() => { clock(); remind(); nightTick(); }, 1000);
 setInterval(() => {                                           // approval countdowns

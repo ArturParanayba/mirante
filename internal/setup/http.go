@@ -455,6 +455,16 @@ func (p *page) routes(m *http.ServeMux) {
 		jsonOut(w, strings.Fields(string(out)))
 	})
 	m.HandleFunc("POST /api/deck", p.saveDeck)
+	m.HandleFunc("GET /api/layout", func(w http.ResponseWriter, r *http.Request) {
+		jsonOut(w, server.NewLayoutInfo(server.LoadLayout()))
+	})
+	m.HandleFunc("POST /api/layout", func(w http.ResponseWriter, r *http.Request) {
+		var l model.Layout
+		if !readIn(w, r, &l) {
+			return
+		}
+		do(w, r, "", func() error { return server.SaveLayout(&l) })
+	})
 	m.HandleFunc("GET /api/hooks/{tool}", func(w http.ResponseWriter, r *http.Request) {
 		d, file, err := HookPreview(r.PathValue("tool"), r.URL.Query().Get("on") != "0")
 		if err != nil {

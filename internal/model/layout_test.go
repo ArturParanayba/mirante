@@ -1,0 +1,56 @@
+package model
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+func TestTemplatesValid(t *testing.T) {
+	for _, tp := range Templates() {
+		l := CloneLayout(tp.Layout)
+		if err := l.Normalize(); err != nil {
+			t.Errorf("%s: %v", tp.ID, err)
+		}
+	}
+}
+
+func TestNormalize(t *testing.T) {
+	bad := []string{
+		`{"pages":[]}`,
+		`{"pages":[{"id":"a","kind":"cols","cols":[]}]}`,
+		`{"pages":[{"id":"a","kind":"cols","cols":[{"items":[{"type":"rm -rf"}]}]}]}`,
+		`{"pages":[{"id":"a","kind":"cols","cols":[{"items":[{"type":"clock"},{"type":"clock"}]}]}]}`,
+		`{"pages":[{"id":"a","kind":"deck"},{"id":"b","kind":"deck"}]}`,
+		`{"pages":[{"id":"a","kind":"script"}]}`,
+		`{"pages":[{"id":"A B","kind":"deck"}]}`,
+		`{"pages":[{"id":"a","kind":"deck"}]}`, // no column page for the approvals
+		`{"pages":[{"id":"a","kind":"cols","cols":[{"items":[{"type":"clock","cfg":{"x y":"1"}}]}]}]}`,
+	}
+	for _, s := range bad {
+		var l Layout
+		if err := json.Unmarshal([]byte(s), &l); err != nil {
+			t.Fatal(err)
+		}
+		if l.Normalize() == nil {
+			t.Errorf("aceitou: %s", s)
+		}
+	}
+	var l Layout
+	_ = json.Unmarshal([]byte(`{"pages":[{"id":"x","kind":"cols","cols":[{"w":9,"items":[{"type":"agenda","size":"gigante"},{"type":"clock","size":"l"}]}]}]}`), &l)
+	if err := l.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	c := l.Pages[0].Cols[0]
+	if c.W != 1.6 || len(c.Items) != 3 || c.Items[0].Type != "approvals" || c.Items[1].Size != "l" || c.Items[2].Size != "m" {
+		t.Errorf("normalizou errado: %+v", c)
+	}
+	for _, it := range c.Items {
+		if it.ID == "" || strings.ContainsAny(it.ID, " /") {
+			t.Errorf("id: %q", it.ID)
+		}
+	}
+	if l.Pages[0].Name != "Colunas" {
+		t.Errorf("nome padrão: %q", l.Pages[0].Name)
+	}
+}
