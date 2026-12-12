@@ -35,6 +35,7 @@ type Agent struct {
 	apps     []string
 	appsAt   time.Time
 	services []model.Service
+	github   *model.GitHub
 }
 
 func Run(ctx context.Context) error {
@@ -60,6 +61,7 @@ func Run(ctx context.Context) error {
 	}
 	go a.commands(ctx)
 	go a.servicesLoop(ctx)
+	go a.githubLoop(ctx)
 	go checkPerms(ctx)
 	t := time.NewTicker(2 * time.Second)
 	defer t.Stop()
@@ -120,6 +122,7 @@ func (a *Agent) report(ctx context.Context) model.Report {
 		r.Limits = append(r.Limits, l...)
 	}
 	r.Services = a.services
+	r.GitHub = a.github
 	a.mu.Unlock()
 	if runtime.GOOS == "darwin" {
 		r.Meeting = a.meet.read(ctx)

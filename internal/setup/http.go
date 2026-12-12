@@ -176,6 +176,7 @@ type agentView struct {
 	Online bool              `json:"online"`
 	Docker *bool             `json:"docker"`
 	CI     []string          `json:"ci"`
+	GitHub bool              `json:"github"`
 	Deck   []agent.ButtonCfg `json:"deck"`
 	Perms  *agent.Perms      `json:"perms"`
 	Hooks  []HookState       `json:"hooks"`
@@ -209,7 +210,7 @@ func (p *page) status(w http.ResponseWriter, r *http.Request) {
 	ac, _ := agent.ReadConfig()
 	av := agentView{Hooks: HookStates(), Sign: Signature(ctx, ""), Svc: ServiceState(ctx, "agent"), Perms: agent.ReadPerms()}
 	if ac != nil {
-		av.Server, av.Joined, av.Docker, av.CI, av.Deck = ac.Server, ac.Server != "" && ac.Token != "", ac.Docker, ac.CI, ac.Deck
+		av.Server, av.Joined, av.Docker, av.CI, av.GitHub, av.Deck = ac.Server, ac.Server != "" && ac.Token != "", ac.Docker, ac.CI, ac.GitHub, ac.Deck
 		if av.Joined {
 			pc, cancel := context.WithTimeout(ctx, 4*time.Second)
 			av.Online = ac.Ping(pc) == nil
@@ -426,6 +427,7 @@ func (p *page) routes(m *http.ServeMux) {
 		var in struct {
 			Docker bool     `json:"docker"`
 			CI     []string `json:"ci"`
+			GitHub bool     `json:"github"`
 		}
 		if !readIn(w, r, &in) {
 			return
@@ -440,7 +442,7 @@ func (p *page) routes(m *http.ServeMux) {
 			if err != nil {
 				return err
 			}
-			c.Docker, c.CI = &in.Docker, in.CI
+			c.Docker, c.CI, c.GitHub = &in.Docker, in.CI, in.GitHub
 			return agent.SaveConfig(c)
 		})
 	})

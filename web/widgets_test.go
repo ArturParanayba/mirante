@@ -19,7 +19,7 @@ func TestWidgetCatalog(t *testing.T) {
 		t.Fatal("WIDGETS não encontrado em app.js")
 	}
 	js := map[string]bool{}
-	for _, m := range regexp.MustCompile(`(?m)^  ([a-z]+): \{ name:`).FindAllSubmatch(block[1], -1) {
+	for _, m := range regexp.MustCompile(`(?m)^  '?([a-z-]+)'?: \{ name:`).FindAllSubmatch(block[1], -1) {
 		js[string(m[1])] = true
 	}
 	for _, w := range model.WidgetTypes {

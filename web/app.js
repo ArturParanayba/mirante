@@ -283,7 +283,7 @@ function openSheet(kind, arg) { cur = { kind, arg }; $('modal').classList.add('o
 function closeSheet() { cur = null; $('modal').classList.remove('open'); }
 function sheet() {
   if (!cur) return;
-  const el = $('sheet'), top = el.scrollTop, B = { event: evSheet, week: weekSheet, approval: apSheet, session: ssSheet, limit: limSheet, pc: pcSheet, tile: tileSheet, add: addSheet, meet: meetSheet, tcard: tcSheet, info: infoSheet, wx: wxSheet, svc: svSheet, svall: svAllSheet, set: setSheet, lpage: lpageSheet, wadd: waddSheet, tpl: tplSheet }[cur.kind];
+  const el = $('sheet'), top = el.scrollTop, B = { event: evSheet, week: weekSheet, approval: apSheet, session: ssSheet, limit: limSheet, pc: pcSheet, tile: tileSheet, add: addSheet, meet: meetSheet, tcard: tcSheet, info: infoSheet, wx: wxSheet, svc: svSheet, svall: svAllSheet, set: setSheet, lpage: lpageSheet, wadd: waddSheet, tpl: tplSheet, wcfg: wcfgSheet, gh: ghSheet }[cur.kind];
   const out = B(cur.arg); if (!out) { closeSheet(); return; }
   el.innerHTML = `<button class="x" data-close aria-label="Fechar">×</button>` + out.html;
   out.after && out.after(); el.scrollTop = top;
@@ -655,6 +655,64 @@ function wxSheet() {
     <p class="note" style="margin-top:14px">Previsão do Open-Meteo, lida pelo servidor a cada 15 minutos.</p>`, after: icons };
 }
 
+/* ---------- GitHub and pushed values ---------- */
+let GH = null, VALS = {};
+const wcfg = id => { for (const p of (EDIT || LAYOUT).pages) for (const c of p.cols || []) for (const w of c.items) if (w.id === id) return w.cfg || {}; return {}; };
+const repoMatch = (repos, r) => { const ps = String(repos || '').toLowerCase().split(/[\s,]+/).filter(Boolean); r = r.toLowerCase();
+  return !ps.length || ps.some(p => p.endsWith('/*') ? r.startsWith(p.slice(0, -1)) : p.includes('/') ? r === p : r.split('/')[1] === p); };
+const GHI = {
+  pr: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M6 8.6v6.8M18 15.4V9a3 3 0 0 0-3-3h-4M13 3.5 10.5 6 13 8.5"/></svg>',
+  issue: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>'
+};
+const agoD = ms => ms < D ? ago(ms) : Math.floor(ms / D) + ' d';
+const CI_T = { success: ['var(--green)', 'CI ok'], failure: ['var(--red)', 'CI falhou'], pending: ['var(--amber)', 'CI rodando'] };
+const REV_T = { approved: 'aprovado', changes: 'pediram mudanças', required: 'esperando revisão' };
+const WHY = { review_requested: 'pediram sua revisão', mention: 'mencionaram você', team_mention: 'mencionaram seu time', assign: 'atribuído a você', author: 'você abriu', comment: 'você comentou',
+  ci_activity: 'CI', state_change: 'mudou de estado', subscribed: 'você acompanha', manual: 'você acompanha', security_alert: 'alerta de segurança', approval_requested: 'pedem sua aprovação' };
+function ghRow(k, it) {
+  const num = it.number ? ' #' + it.number : '';
+  let ic = GHI.pr, col = 'var(--mute)', sub = it.repo + num, right = agoD(Date.now() - it.updated);
+  if (k === 'reviews') { col = '#c084fc'; sub += it.author ? ' · ' + it.author : ''; }
+  if (k === 'mine') { const c = CI_T[it.ci]; col = c ? c[0] : 'var(--mute)'; right = c ? c[1] : right; sub += it.draft ? ' · rascunho' : it.review ? ' · ' + REV_T[it.review] : ''; }
+  if (k === 'issues') { ic = GHI.issue; col = 'var(--green)'; sub += it.labels && it.labels.length ? ' · ' + it.labels.join(', ') : ''; }
+  if (k === 'notifs') { ic = it.kind === 'PullRequest' ? GHI.pr : it.kind === 'Issue' ? GHI.issue : GHI.bell; col = 'var(--blue)'; sub = it.repo + (WHY[it.reason] ? ' · ' + WHY[it.reason] : ''); }
+  return `<button class="gr tap" data-gh="${esc(k)}|${esc(it.url)}"><span class="gi" style="color:${col}">${ic}</span><span class="p">${esc(it.title)}<small>${esc(sub)}</small></span><span class="a"${k === 'mine' && it.ci ? ` style="color:${col}"` : ''}>${esc(right)}</span></button>`;
+}
+function github() {
+  document.querySelectorAll('.wg [data-ghw]').forEach(box => {
+    const k = box.dataset.ghw, cfg = wcfg(box.closest('.wg').dataset.wid), n = box.querySelector('.ghn'), l = box.querySelector('.ghl');
+    if (!GH) { n.textContent = ''; l.innerHTML = `<div class="empty">Ligue o GitHub no coletor de um computador que tenha o <b>gh</b>: mirante setup → Coletor.</div>`; return; }
+    if (GH.err && !GH.login) { n.textContent = ''; l.innerHTML = `<div class="empty">${esc(GH.err)}</div>`; return; }
+    const all = GH[k] || [], list = all.filter(it => repoMatch(cfg.repos, it.repo)), total = cfg.repos ? list.length : GH[k + 'N'];
+    n.textContent = total ? String(total) + (total > all.length && !cfg.repos ? '' : '') : '';
+    l.innerHTML = list.length ? list.map(it => ghRow(k, it)).join('') : `<div class="empty">${{ reviews: 'Nenhum PR esperando você', mine: 'Nenhum PR seu aberto', issues: 'Nenhuma issue com você', notifs: 'Nada novo' }[k]}</div>`;
+  });
+}
+function ghSheet(arg) {
+  const i = arg.indexOf('|'), k = arg.slice(0, i), url = arg.slice(i + 1), it = GH && (GH[k] || []).find(x => x.url === url); if (!it) return null;
+  const c = CI_T[it.ci];
+  return { html: `<div class="who">${GH_ICON} ${esc(it.repo)}${it.number ? ' · #' + it.number : ''}</div><h3>${esc(it.title)}</h3>
+    <div class="box"><dl class="kv">${it.author ? `<dt>Autor</dt><dd>${esc(it.author)}</dd>` : ''}${c ? `<dt>CI</dt><dd style="color:${c[0]}">${c[1]}</dd>` : ''}${it.review ? `<dt>Revisão</dt><dd>${cap(REV_T[it.review])}</dd>` : ''}
+      ${it.draft ? '<dt>Rascunho</dt><dd>Sim</dd>' : ''}${it.labels && it.labels.length ? `<dt>Etiquetas</dt><dd>${esc(it.labels.join(', '))}</dd>` : ''}${it.reason ? `<dt>Motivo</dt><dd>${esc(cap(WHY[it.reason] || it.reason))}</dd>` : ''}
+      <dt>Atualizado</dt><dd>há ${dur(Math.max(MIN, Date.now() - it.updated))}</dd></dl></div>
+    <div class="lrow"><button class="btn allow" data-ghopen="${esc(it.url)}">Abrir no computador</button></div>
+    <p class="note">${GH.login ? 'Conta ' + esc(GH.login) + ' · ' : ''}lido há ${ago(Date.now() - GH.at)} pelo gh do computador; o Mirante só lê, não muda nada no GitHub.</p>` };
+}
+const vfmt = v => v.num === undefined || v.num === null ? v.text : Math.abs(v.num) >= 1e6 ? br((v.num / 1e6).toFixed(1)) + ' mi' : v.num.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+function values() {
+  document.querySelectorAll('.wg[data-type=value]').forEach(wg => {
+    const cfg = wcfg(wg.dataset.wid), v = VALS[cfg.key], q = c => wg.querySelector(c);
+    q('.vl').textContent = (cfg.label || cfg.key || 'valor').toUpperCase();
+    q('.vu').textContent = v && v.num !== undefined && v.num !== null ? cfg.unit || '' : '';
+    q('.vv').textContent = v ? vfmt(v) : '—'; q('.vv').classList.toggle('txt', !!v && (v.num === undefined || v.num === null));
+    const pc = v && (MACHS.find(m => m.id === v.from) || {}).name;
+    q('.va').textContent = !cfg.key ? 'Toque e segure para ajustar o nome do valor' : v ? 'há ' + ago(Date.now() - v.at) + (pc ? ' · ' + pc : '') : `esperando: mirante push ${cfg.key} 42`;
+    const h = v && v.hist || [], sp = q('.vsp'); sp.hidden = h.length < 2;
+    if (h.length > 1) { const lo = Math.min(...h), hi = Math.max(...h), r = hi - lo || 1; chart(sp, { ymax: 1, series: [{ pts: series(h.map(x => (x - lo) / r * .9 + .05)), c: '#2dd4bf', wd: 2, fill: 'rgba(45,212,191,.1)' }] }); }
+  });
+}
+
 /* ---------- services: Docker, CI and the sites the server checks ---------- */
 let SERVICES = [];
 const SVC = { fail: ['var(--red)', 'com problema'], warn: ['var(--amber)', 'instável'], run: ['var(--blue)', 'rodando'], ok: ['var(--green)', 'ok'], off: ['var(--dim)', 'parado'] };
@@ -672,6 +730,19 @@ if (DEMO) {                                                   // sample data, fi
     { key: 'http:site', kind: 'http', name: 'site', state: 'ok', detail: 'HTTP 200 · 312 ms', url: 'https://example.com', at: t0, since: t0 - 3 * D },
     { key: 'http:api', kind: 'http', name: 'api', state: 'ok', detail: 'HTTP 200 · 188 ms', url: 'https://example.com/health', at: t0, since: t0 - 3 * D }
   ];
+}
+if (DEMO) {
+  const pr = (repo, number, title, extra, m) => Object.assign({ repo: 'exemplo/' + repo, number, title, url: `https://github.com/exemplo/${repo}/pull/${number}`, updated: t0 - m * MIN }, extra);
+  GH = { login: 'voce', at: t0 - 2 * MIN, reviewsN: 2, mineN: 3, issuesN: 2, notifsN: 3,
+    reviews: [pr('api-pagamentos', 412, 'Retentativas com backoff no consumidor da fila', { author: 'ana-dev' }, 18), pr('site-redesign', 87, 'Novo cabeçalho com busca', { author: 'bruno', draft: false }, 95)],
+    mine: [pr('api-pagamentos', 409, 'Logs estruturados no checkout', { ci: 'success', review: 'approved' }, 40), pr('mobile-app', 233, 'Tela de extrato com filtros', { ci: 'failure', review: 'changes' }, 130), pr('site-redesign', 85, 'Rodapé novo', { ci: 'pending', draft: true }, 6)],
+    issues: [{ repo: 'exemplo/api-pagamentos', number: 398, title: 'Timeout no webhook do banco às 18h', url: 'https://github.com/exemplo/api-pagamentos/issues/398', labels: ['bug', 'prioridade'], updated: t0 - 3 * H },
+      { repo: 'exemplo/mobile-app', number: 221, title: 'Modo escuro no Android', url: 'https://github.com/exemplo/mobile-app/issues/221', labels: ['melhoria'], updated: t0 - 26 * H }],
+    notifs: [{ repo: 'exemplo/api-pagamentos', title: 'Retentativas com backoff no consumidor da fila', url: 'https://github.com/exemplo/api-pagamentos/pull/412', kind: 'PullRequest', reason: 'review_requested', updated: t0 - 18 * MIN },
+      { repo: 'exemplo/mobile-app', title: 'Tela de extrato com filtros', url: 'https://github.com/exemplo/mobile-app/pull/233', kind: 'PullRequest', reason: 'comment', updated: t0 - 50 * MIN },
+      { repo: 'exemplo/infra', title: 'v2.4.0', url: 'https://github.com/exemplo/infra', kind: 'Release', reason: 'subscribed', updated: t0 - 5 * H }] };
+  VALS = { vendas: { text: '1284', num: 1284, at: t0 - 3 * MIN, from: '', hist: [620, 700, 690, 810, 905, 880, 990, 1040, 1120, 1180, 1230, 1284] },
+    deploy: { text: 'v2.4.0 em produção', at: t0 - 40 * MIN, from: '' } };
 }
 function services() {
   const box = $('svc');
@@ -706,7 +777,7 @@ function svSheet(key) {
 
 /* ---------- sounds, flash and preferences (kept on this tablet) ---------- */
 const PREFS_SLOT = 'mirante.prefs.v1';
-const PREF = Object.assign({ snd: true, sndDone: true, sndMeet: true, sndSvc: true, night: true, nFrom: '22:00', nTo: '07:00', idle: 0 }, (() => { try { return JSON.parse(localStorage.getItem(PREFS_SLOT) || '{}'); } catch (e) { return {}; } })());
+const PREF = Object.assign({ snd: true, sndDone: true, sndMeet: true, sndSvc: true, sndGh: true, night: true, nFrom: '22:00', nTo: '07:00', idle: 0 }, (() => { try { return JSON.parse(localStorage.getItem(PREFS_SLOT) || '{}'); } catch (e) { return {}; } })());
 const savePref = () => { try { localStorage.setItem(PREFS_SLOT, JSON.stringify(PREF)); } catch (e) {} };
 let actx = null;
 // iOS: sound from a page needs a real gesture (touchend/click; pointerdown on touch does not count), and Web Audio
@@ -727,7 +798,8 @@ const SOUNDS = {
   ap: [[880, 0, .3, .28], [1318.5, .14, .45, .24], [880, .62, .3, .28], [1318.5, .76, .55, .24]],
   done: [[659.25, 0, .35, .12], [987.77, .12, .5, .1]],
   meet: [[523.25, 0, .55, .16], [659.25, .18, .55, .14], [783.99, .36, .8, .13]],
-  down: [[493.88, 0, .35, .2], [369.99, .22, .7, .2]]
+  down: [[493.88, 0, .35, .2], [369.99, .22, .7, .2]],
+  gh: [[587.33, 0, .3, .13], [783.99, .11, .3, .12], [1174.66, .22, .5, .1]]
 };
 function play(name) {
   if (!actx) return false;
@@ -749,7 +821,7 @@ function flash(color) {
 }
 let primed = false, doneAt = 0;
 const seenAp = new Map(), prevSt = new Map(), prevSvc = new Map(), meetWarned = new Set();
-const seenQ = new Set();
+const seenQ = new Set(), seenRev = new Set(); let ghPrimed = false;
 function notify() {                                            // compares the new snapshot with the last one
   const now = Date.now();
   APPROVALS.forEach(a => { if (!seenAp.has(a.id)) { seenAp.set(a.id, { at: now, again: false }); if (primed) { if (PREF.snd) play('ap'); flash(); wakeUp(); } } });
@@ -764,6 +836,11 @@ function notify() {                                            // compares the n
     if (primed && p && p !== 'fail' && s.state === 'fail') { if (PREF.sndSvc) play('down'); toast(`${svName(s)} com problema: ${s.detail}`); }
     prevSvc.set(s.key, s.state);
   });
+  if (GH && GH.login) {
+    const onScreen = LAYOUT.pages.some(p => (p.cols || []).some(c => c.items.some(w => w.type === 'gh-reviews')));
+    GH.reviews.forEach(it => { if (!seenRev.has(it.url)) { seenRev.add(it.url); if (ghPrimed && onScreen) { if (PREF.sndGh) play('gh'); toast(`PR para revisar: ${it.repo.split('/')[1]} #${it.number} · ${it.title}`); } } });
+    ghPrimed = true;
+  }
   primed = true;
 }
 function remind() {                                            // every second: pending approvals and meetings about to start
@@ -834,6 +911,7 @@ function setSheet() {
       ${ck('sndDone', 'Sessão terminou', 'quando uma sessão de IA para e é a sua vez')}
       ${ck('sndMeet', 'Reunião começando', '2 minutos antes de cada compromisso')}
       ${ck('sndSvc', 'Serviço com problema', 'quando um site, o CI ou um container cai')}
+      ${ck('sndGh', 'PR para revisar', 'quando pedem a sua revisão no GitHub (com o widget na tela)')}
       <div class="foot" style="margin:6px 0 0"><small>O tablet só toca som depois de um toque na tela, e não toca com o Mirante fechado ou a tela bloqueada.</small><button class="btn ghost" data-test>Testar som</button></div></div>
     <h5>MODO NOITE</h5><div class="box prefs">
       ${ck('night', 'Relógio escuro à noite', 'some sozinho com pedido de autorização, reunião ou um toque')}
@@ -851,6 +929,10 @@ $('night').addEventListener('click', () => { wakeUp(); });
 
 /* ---------- layout: pages of widgets, built from the server's layout.json ---------- */
 // the catalog matches internal/model/layout.go (a Go test checks the types)
+const REPOS_F = { key: 'repos', label: 'Só estes repositórios (opcional)', ph: 'dono/repo, dono/*' };
+const GH_HEAD = { reviews: 'REVISÕES', mine: 'MEUS PRS', issues: 'ISSUES', notifs: 'NOTIFICAÇÕES' };
+const ghHTML = k => `<div class="card grow ghw" data-ghw="${k}"><div class="hd ghh">${GH_ICON}GITHUB · ${GH_HEAD[k]}<small class="ghn"></small></div><div class="list ghl"></div></div>`;
+const GH_ICON = '<svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.23 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.08-1.87 3.76-3.66 3.96.29.25.54.74.54 1.49v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>';
 const WIDGETS = {
   clock: { name: 'Relógio', sizes: ['m'], def: 'm', html: () => `<div class="clock"><div class="status" id="status"></div><div class="time num" id="time">--:--</div><div class="date" id="date"></div><button class="wx" id="wx" hidden aria-label="Previsão do tempo"></button></div>` },
   meeting: { name: 'Próxima reunião', sizes: ['m'], def: 'm', html: () => `<div class="card next tap" id="next" role="button" tabindex="0"></div>` },
@@ -859,11 +941,19 @@ const WIDGETS = {
   services: { name: 'Serviços', sizes: ['m'], def: 'm', html: () => `<div class="card svc tap" id="svc" role="button" tabindex="0" hidden><span class="svh">SERVIÇOS</span><div class="svlist" id="svlist"></div><small id="svsum"></small></div>` },
   sessions: { name: 'Sessões de IA', sizes: ['s', 'm', 'l'], def: 'l', html: () => `<div class="card grow"><div class="hd" style="color:var(--claude);margin-bottom:2px;min-height:26px">SESSÕES<span id="jump" class="jumpw"></span></div><div class="ssum" id="sum"></div><div class="list" id="sessions"></div></div>` },
   limits: { name: 'Limites de uso', sizes: ['m'], def: 'm', html: () => `<div class="card"><div class="hd">LIMITES <button class="info" data-info="limits" aria-label="Como ler os limites"><i data-lucide="info"></i></button><small style="margin-left:auto" id="upd"></small></div><div class="brand" id="brand"></div><div class="lim" id="limits"></div><div class="limleg"><i class="u"></i>usado <i class="t"></i>tempo da janela que já passou</div></div>` },
-  computers: { name: 'Computadores', sizes: ['m', 'l'], def: 'l', html: () => `<div class="pcs" id="pcs"></div>` }
+  computers: { name: 'Computadores', sizes: ['m', 'l'], def: 'l', html: () => `<div class="pcs" id="pcs"></div>` },
+  'gh-reviews': { name: 'GitHub · revisões', sizes: ['s', 'm', 'l'], def: 'm', fields: [REPOS_F], html: () => ghHTML('reviews') },
+  'gh-prs': { name: 'GitHub · meus PRs', sizes: ['s', 'm', 'l'], def: 'm', fields: [REPOS_F], html: () => ghHTML('mine') },
+  'gh-issues': { name: 'GitHub · issues', sizes: ['s', 'm', 'l'], def: 'm', fields: [REPOS_F], html: () => ghHTML('issues') },
+  'gh-notifs': { name: 'GitHub · notificações', sizes: ['s', 'm', 'l'], def: 'm', fields: [REPOS_F], html: () => ghHTML('notifs') },
+  value: { name: 'Valor (webhook)', sizes: ['s', 'm'], def: 's', multi: true, fields: [{ key: 'key', label: 'Nome do valor', ph: 'vendas', req: true }, { key: 'label', label: 'Título (opcional)', ph: 'Vendas hoje' }, { key: 'unit', label: 'Unidade (opcional)', ph: 'R$, %, ms' }],
+    html: () => `<div class="card val"><div class="hd vl"></div><div class="vrow"><b class="vv num">—</b><span class="vu"></span></div><div class="vsp"></div><small class="va"></small></div>` }
 };
 const WDESC = { clock: 'Hora, data, clima e o resumo do que precisa de você', meeting: 'A reunião que está acontecendo ou a próxima, com os controles', agenda: 'Compromissos de hoje e dos próximos dias',
   approvals: 'Os pedidos de Permitir / Negar; sempre presente', services: 'Sites vigiados, containers e CI, em bolinhas', sessions: 'O que está trabalhando, o que terminou e o que espera você',
-  limits: 'Janelas de 5 horas e semanal, com a projeção', computers: 'CPU, memória, discos e rede de cada computador' };
+  limits: 'Janelas de 5 horas e semanal, com a projeção', computers: 'CPU, memória, discos e rede de cada computador',
+  'gh-reviews': 'PRs esperando a sua revisão, com aviso quando chega um', 'gh-prs': 'Seus PRs abertos, com o CI e as revisões',
+  'gh-issues': 'Issues atribuídas a você', 'gh-notifs': 'Notificações não lidas do GitHub', value: 'Um número ou texto que você manda com mirante push NOME VALOR' };
 const SIZE_NAME = { s: 'P', m: 'M', l: 'G' };
 const wdef = (t, size) => ({ id: 'w-' + t, type: t, size });
 const DEFAULT_LAYOUT = { version: 1, pages: [
@@ -881,8 +971,9 @@ const pageIdx = () => Math.round(pagesEl.scrollLeft / Math.max(1, pagesEl.client
 
 function widgetHTML(w) {
   const W = WIDGETS[w.type]; if (!W) return '';
-  const edit = EDIT ? `<div class="wedit"><b>${esc(W.name)}</b><button data-we="up" data-w="${esc(w.id)}" aria-label="Subir">↑</button><button data-we="down" data-w="${esc(w.id)}" aria-label="Descer">↓</button><button data-we="left" data-w="${esc(w.id)}" aria-label="Coluna da esquerda">←</button><button data-we="right" data-w="${esc(w.id)}" aria-label="Coluna da direita">→</button>${W.sizes.length > 1 ? `<button data-we="size" data-w="${esc(w.id)}" aria-label="Tamanho">${SIZE_NAME[w.size] || 'M'}</button>` : ''}${W.fixed ? '' : `<button class="rm" data-we="rm" data-w="${esc(w.id)}" aria-label="Remover">×</button>`}</div>` : '';
-  return `<div class="wg w-${esc(w.size || W.def)}" data-wid="${esc(w.id)}" data-type="${esc(w.type)}">${edit}${W.html()}</div>`;
+  const nm = w.type === 'value' && w.cfg && w.cfg.key ? 'Valor · ' + (w.cfg.label || w.cfg.key) : W.name;
+  const edit = EDIT ? `<div class="wedit"><b>${esc(nm)}</b><button data-we="up" data-w="${esc(w.id)}" aria-label="Subir">↑</button><button data-we="down" data-w="${esc(w.id)}" aria-label="Descer">↓</button><button data-we="left" data-w="${esc(w.id)}" aria-label="Coluna da esquerda">←</button><button data-we="right" data-w="${esc(w.id)}" aria-label="Coluna da direita">→</button>${W.sizes.length > 1 ? `<button data-we="size" data-w="${esc(w.id)}" aria-label="Tamanho">${SIZE_NAME[w.size] || 'M'}</button>` : ''}${W.fields ? `<button data-we="cfg" data-w="${esc(w.id)}" aria-label="Ajustes do widget">⋯</button>` : ''}${W.fixed ? '' : `<button class="rm" data-we="rm" data-w="${esc(w.id)}" aria-label="Remover">×</button>`}</div>` : '';
+  return `<div class="wg w-${esc(w.size || W.def)}" data-wid="${esc(w.id)}" data-type="${esc(w.type)}">${edit}${W.html(w)}</div>`;
 }
 function pageHTML(p, pi) {
   const id = esc(p.id);
@@ -938,6 +1029,7 @@ function editWidget(op, id) {
     f.col.items.splice(f.wi, 1); to.items.splice(Math.min(f.wi, to.items.length), 0, it);
   }
   if (op === 'size') { const i = W.sizes.indexOf(it.size); it.size = W.sizes[(i + 1) % W.sizes.length]; }
+  if (op === 'cfg') return openSheet('wcfg', id);
   if (op === 'rm') { if (W.fixed) return toast('As autorizações ficam sempre na tela: é por elas que você responde aos pedidos'); f.col.items.splice(f.wi, 1); }
   buildPages();
 }
@@ -989,8 +1081,19 @@ function lpageSheet() {
 }
 function waddSheet(pc) {
   if (!EDIT) return null;
-  const opts = Object.entries(WIDGETS).map(([t, W]) => `<button data-addw="${t}" data-pc="${esc(pc)}"${placed(t) ? ' disabled' : ''}><b>${esc(W.name)}</b><small>${placed(t) ? 'Já está na tela' : esc(WDESC[t] || '')}</small></button>`).join('');
-  return { html: `<div class="who">Editando a tela</div><h3>Adicionar widget</h3><p class="lead">Cada widget aparece uma vez. Mais tipos (GitHub, webhook, pomodoro…) vêm nas próximas versões.</p><div class="lopts">${opts}</div>` };
+  const off = t => !WIDGETS[t].multi && placed(t);
+  const opts = Object.entries(WIDGETS).map(([t, W]) => `<button data-addw="${t}" data-pc="${esc(pc)}"${off(t) ? ' disabled' : ''}><b>${esc(W.name)}</b><small>${off(t) ? 'Já está na tela' : esc(WDESC[t] || '')}</small></button>`).join('');
+  return { html: `<div class="who">Editando a tela</div><h3>Adicionar widget</h3><p class="lead">O widget Valor pode aparecer várias vezes; os outros, uma vez cada.</p><div class="lopts">${opts}</div>` };
+}
+function wcfgSheet(id) {
+  if (!EDIT) return null;
+  const f = findW(id); if (!f) return null;
+  const it = f.col.items[f.wi], W = WIDGETS[it.type], c = it.cfg || {};
+  return { html: `<div class="who">Editando a tela</div><h3>${esc(W.name)}</h3><p class="lead">${esc(WDESC[it.type] || '')}</p>
+    ${W.fields.map(x => `<label class="fl">${esc(x.label)}<input id="wf-${x.key}" maxlength="200" value="${esc(c[x.key] || '')}" placeholder="${esc(x.ph || '')}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>`).join('')}
+    ${it.type === 'value' ? '<p class="note">No computador: <code>mirante push NOME 42</code>. Números ganham um gráfico pequeno; textos aparecem como estão.</p>' : ''}
+    ${it.type.startsWith('gh-') ? '<p class="note">Vazio mostra todos os repositórios. Separe com vírgula; <code>dono/*</code> pega todos de um dono.</p>' : ''}
+    <div class="lrow"><button class="btn allow" data-wcfgok="${esc(id)}">Aplicar</button></div>` };
 }
 let TPLS = null;
 function tplSheet() {
@@ -1006,7 +1109,7 @@ function saveEdit() {
   api('PUT', 'api/layout', l).then(saved => { EDIT = null; layoutKey = ''; useLayout(saved); if (!EDIT) buildPages(); toast('Tela salva'); }).catch(e => toast(e.message));
 }
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-we],[data-wc],[data-wadd],[data-eb],[data-lp],[data-addw],[data-tpl],[data-editlayout]'); if (!t) return;
+  const t = e.target.closest('[data-we],[data-wc],[data-wadd],[data-eb],[data-lp],[data-addw],[data-tpl],[data-editlayout],[data-wcfgok]'); if (!t) return;
   e.stopPropagation(); e.preventDefault();
   const d = t.dataset;
   if (d.editlayout !== undefined) return enterEdit();
@@ -1017,7 +1120,19 @@ document.addEventListener('click', e => {
   if (d.addw) {
     const [pi, ci] = d.pc.split(':').map(Number), c = EDIT.pages[pi].cols[ci];
     if (c.items.length >= 8) return toast('Essa coluna já tem 8 widgets');
-    c.items.push({ id: 'w-' + d.addw, type: d.addw, size: WIDGETS[d.addw].def }); closeSheet(); buildPages(); return;
+    let id = 'w-' + d.addw, n = 2; while (findW(id)) id = 'w-' + d.addw + '-' + n++;
+    c.items.push({ id, type: d.addw, size: WIDGETS[d.addw].def }); closeSheet(); buildPages();
+    if ((WIDGETS[d.addw].fields || []).some(x => x.req)) openSheet('wcfg', id);
+    return;
+  }
+  if (d.wcfgok) {
+    const f = findW(d.wcfgok); if (!f) return closeSheet();
+    const it = f.col.items[f.wi], cfg = {};
+    for (const x of WIDGETS[it.type].fields) { const v = $('wf-' + x.key).value.trim(); if (v) cfg[x.key] = v; else if (x.req) return toast('Preencha: ' + x.label.toLowerCase()); }
+    if (cfg.key) cfg.key = cfg.key.toLowerCase();
+    if (cfg.key && !/^[a-z0-9][a-z0-9_.-]{0,39}$/.test(cfg.key)) return toast('Nome do valor: letras minúsculas, números, ponto, hífen ou sublinhado');
+    if (Object.keys(cfg).length) it.cfg = cfg; else delete it.cfg;
+    closeSheet(); buildPages(); return;
   }
   if (d.lp) return editPage(d.lp, d.k);
   if (d.tpl) { const tp = TPLS[+d.tpl]; if (tp) { EDIT = clone(tp.layout); closeSheet(); buildPages(); goPage(0, false); syncDots(); toast(`Modelo ${tp.name}: toque em Salvar para usar`); } return; }
@@ -1037,13 +1152,15 @@ document.addEventListener('contextmenu', e => { if (e.target.closest('.cpage .wg
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-focus],[data-set],[data-sv],#svc,[data-svopen],[data-test],[data-nightnow],#wx,[data-info],[data-dec],[data-close],[data-ss],[data-ap],[data-lim],[data-pc],[data-ev],[data-tile],[data-tab],[data-add],[data-del],[data-fire],[data-go],[data-meet],[data-tc],[data-mv],[data-tv],[data-tf],[data-otr],#agHead,#approval.ap');
+  const t = e.target.closest('[data-gh],[data-ghopen],[data-focus],[data-set],[data-sv],#svc,[data-svopen],[data-test],[data-nightnow],#wx,[data-info],[data-dec],[data-close],[data-ss],[data-ap],[data-lim],[data-pc],[data-ev],[data-tile],[data-tab],[data-add],[data-del],[data-fire],[data-go],[data-meet],[data-tc],[data-mv],[data-tv],[data-tf],[data-otr],#agHead,#approval.ap');
   if (!t) { if (e.target.id === 'modal') closeSheet(); return; }
   if (t.dataset.dec !== undefined) { e.stopPropagation(); decide(t.dataset.dec === '1', +(t.dataset.i || 0)); return; }
   if (t.dataset.close !== undefined) return closeSheet();
   if (t.dataset.focus) { e.stopPropagation(); closeSheet(); return focus(t.dataset.focus); }
   if (t.dataset.set !== undefined) return openSheet('set');
   if (t.dataset.sv) return openSheet('svc', t.dataset.sv);
+  if (t.dataset.gh) return openSheet('gh', t.dataset.gh);
+  if (t.dataset.ghopen) return DEMO ? toast('Abrindo no Chrome do Mac mini') : send('POST', 'api/github/open', { url: t.dataset.ghopen }, 'Abrindo no computador');
   if (t.dataset.svopen) return DEMO ? toast('Abrindo a execução do CI no Mac mini') : send('POST', 'api/services/open', { key: t.dataset.svopen }, 'Abrindo no computador');
   if (t.dataset.test !== undefined) {
     flash();
@@ -1087,7 +1204,7 @@ document.addEventListener('keydown', e => {
 });
 let tt;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2600); }
-function render() { status(); agenda(); approval(); services(); sessions(); limits(); pcs(); weather(); if (!cur || cur.kind !== 'add') sheet(); }
+function render() { status(); agenda(); approval(); services(); sessions(); limits(); pcs(); weather(); github(); values(); if (!cur || cur.kind !== 'add') sheet(); }
 
 /* ---------- server connection ---------- */
 async function api(method, path, body) {
@@ -1150,6 +1267,8 @@ function apply(s) {
     $('ttitle').textContent = b.name || 'Tarefas';
   }
   WX = s.weather || null;
+  GH = s.github ? Object.assign({}, s.github, { at: T(s.github.at) }) : null;
+  VALS = {}; Object.entries(s.values || {}).forEach(([k, v]) => { VALS[k] = Object.assign({}, v, { at: T(v.at) }); });
   SERVICES = (s.services || []).map(x => Object.assign({}, x, { at: T(x.at), since: x.since ? T(x.since) : 0 }));
   ERRS = s.errors || [];
   const net = ERRS.length && ERRS.every(e => /sem conexão/.test(e));

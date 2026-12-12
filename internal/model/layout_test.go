@@ -26,6 +26,8 @@ func TestNormalize(t *testing.T) {
 		`{"pages":[{"id":"A B","kind":"deck"}]}`,
 		`{"pages":[{"id":"a","kind":"deck"}]}`, // no column page for the approvals
 		`{"pages":[{"id":"a","kind":"cols","cols":[{"items":[{"type":"clock","cfg":{"x y":"1"}}]}]}]}`,
+		`{"pages":[{"id":"a","kind":"cols","cols":[{"items":[{"type":"clock","cfg":{"cmd":"1"}}]}]}]}`,
+		`{"pages":[{"id":"a","kind":"cols","cols":[{"items":[{"type":"value"}]}]}]}`,
 	}
 	for _, s := range bad {
 		var l Layout
@@ -52,5 +54,16 @@ func TestNormalize(t *testing.T) {
 	}
 	if l.Pages[0].Name != "Colunas" {
 		t.Errorf("nome padrão: %q", l.Pages[0].Name)
+	}
+}
+
+func TestValueRepeats(t *testing.T) {
+	var l Layout
+	_ = json.Unmarshal([]byte(`{"pages":[{"id":"a","kind":"cols","cols":[{"items":[{"type":"value","cfg":{"key":"vendas"}},{"type":"value","cfg":{"key":"erros","unit":"%"}},{"type":"gh-prs","cfg":{"repos":"o/*"}}]}]}]}`), &l)
+	if err := l.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	if ids := l.Pages[0].Cols[0].Items; ids[1].ID == ids[2].ID {
+		t.Error("ids repetidos")
 	}
 }

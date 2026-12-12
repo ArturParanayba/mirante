@@ -4,6 +4,7 @@
   "proxy": "socks5://localhost:1055",
   "approvalTimeoutSec": 540,
   "ci": ["voce/api-pagamentos", "voce/site"],
+  "github": true,
   "disks": [
     { "name": "Interno", "path": "/System/Volumes/Data" },
     { "name": "Externo", "path": "/Volumes/Externo" }

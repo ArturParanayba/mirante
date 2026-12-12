@@ -353,21 +353,23 @@ type MeetingView struct {
 }
 
 type Snapshot struct {
-	Now       int64           `json:"now"`
-	Machines  []MachineView   `json:"machines"`
-	Sessions  []model.Session `json:"sessions"`
-	Approvals []ApprovalView  `json:"approvals"`
-	Limits    []LimitView     `json:"limits"`
-	Calendars []CalendarView  `json:"calendars"`
-	Events    []Event         `json:"events"`
-	Meeting   *MeetingView    `json:"meeting"`
-	Deck      []DeckView      `json:"deck"`
-	Apps      []string        `json:"apps"`
-	Board     *Board          `json:"board"`
-	Errors    []string        `json:"errors"`
-	Weather   *Weather        `json:"weather"`
-	Services  []ServiceView   `json:"services"`
-	Layout    model.Layout    `json:"layout"`
+	Now       int64            `json:"now"`
+	Machines  []MachineView    `json:"machines"`
+	Sessions  []model.Session  `json:"sessions"`
+	Approvals []ApprovalView   `json:"approvals"`
+	Limits    []LimitView      `json:"limits"`
+	Calendars []CalendarView   `json:"calendars"`
+	Events    []Event          `json:"events"`
+	Meeting   *MeetingView     `json:"meeting"`
+	Deck      []DeckView       `json:"deck"`
+	Apps      []string         `json:"apps"`
+	Board     *Board           `json:"board"`
+	Errors    []string         `json:"errors"`
+	Weather   *Weather         `json:"weather"`
+	Services  []ServiceView    `json:"services"`
+	Layout    model.Layout     `json:"layout"`
+	GitHub    *model.GitHub    `json:"github"`
+	Values    map[string]Value `json:"values"`
 }
 
 type ServiceView struct {
@@ -391,7 +393,10 @@ func (h *Hub) snapshot() Snapshot {
 	defer h.mu.Unlock()
 	now := time.Now()
 	s := Snapshot{Now: now.UnixMilli(), Sessions: []model.Session{}, Approvals: []ApprovalView{}, Limits: []LimitView{},
-		Events: h.events, Deck: []DeckView{}, Apps: []string{}, Board: h.board, Errors: []string{}, Weather: h.weather, Services: []ServiceView{}, Layout: h.layout}
+		Events: h.events, Deck: []DeckView{}, Apps: []string{}, Board: h.board, Errors: []string{}, Weather: h.weather, Services: []ServiceView{}, Layout: h.layout, Values: make(map[string]Value, len(h.stored.Values))}
+	for k, v := range h.stored.Values {
+		s.Values[k] = v
+	}
 	if s.Events == nil {
 		s.Events = []Event{}
 	}
@@ -434,6 +439,9 @@ func (h *Hub) snapshot() Snapshot {
 			if old, ok := limits[k]; !ok || l.At > old.At {
 				limits[k] = l
 			}
+		}
+		if g := m.rep.GitHub; g != nil && (s.GitHub == nil || g.At > s.GitHub.At) {
+			s.GitHub = g
 		}
 		if m.rep.Meeting != nil && s.Meeting == nil {
 			s.Meeting = &MeetingView{Meeting: *m.rep.Meeting, Machine: a.ID, PC: a.Name}

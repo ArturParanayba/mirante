@@ -33,6 +33,7 @@ const usage = `Mirante %s
   mirante hook gemini|copilot|grok|cursor|antigravity   gancho das sessões dessas ferramentas
   mirante setup                     abre a página de configuração neste computador
   mirante sign                      assina o binário no Mac (as permissões sobrevivem às atualizações)
+  mirante push NOME VALOR           mostra um número ou texto no widget Valor do tablet ("" apaga)
   mirante version
 `
 
@@ -87,6 +88,8 @@ func main() {
 		os.Exit(agent.Hook(a[1]))
 	case len(a) >= 1 && a[0] == "setup" && (len(a) == 1 || (len(a) == 2 && a[1] == "--no-open")):
 		err = run(func(ctx context.Context) error { return setup.Run(ctx, len(a) == 1) })
+	case len(a) == 3 && a[0] == "push":
+		err = agent.Push(a[1], a[2])
 	case len(a) == 1 && a[0] == "sign":
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		err = setup.Sign(ctx, "")

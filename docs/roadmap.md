@@ -93,8 +93,9 @@ configuração. Pelo tablet só se mexe na arrumação; senhas e tokens de conec
 - [x] Fase 1, edição no tablet: toque longo num card ou Ajustes → Editar a tela; mover, mudar tamanho, remover,
       adicionar, páginas e colunas.
 - [x] Fase 1, edição na página de configuração: arrastar entre colunas, tamanhos, páginas, modelos.
-- [ ] Fase 2, GitHub: PRs esperando sua revisão (com aviso), seus PRs com CI e revisões, issues atribuídas,
+- [x] Fase 2, GitHub: PRs esperando sua revisão (com aviso), seus PRs com CI e revisões, issues atribuídas,
       notificações; pelo `gh` do coletor, sem token novo.
-- [ ] Fase 3, widgets genéricos: valor por webhook (`mirante push`), status de serviços externos (Anthropic, OpenAI,
+- [x] Fase 3, valor por webhook: `mirante push NOME VALOR`, com histórico e gráfico; o widget pode repetir.
+- [ ] Fase 3, outros widgets genéricos: status de serviços externos (Anthropic, OpenAI,
       GitHub), pomodoro, notas e checklist, música tocando, relógios de outros fusos.
 - [ ] Fase 4: outros conectores conforme os pedidos nas issues (gasto de API, Slack, Home Assistant…).

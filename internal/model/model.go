@@ -131,6 +131,38 @@ type Report struct {
 	Deck     []Button  `json:"deck"`
 	Apps     []string  `json:"apps"`
 	Services []Service `json:"services,omitempty"`
+	GitHub   *GitHub   `json:"github,omitempty"`
+}
+
+// GitHub is what the gh CLI of a computer reads for its signed-in user: PRs waiting for their review, their own
+// open PRs, issues assigned to them and unread notifications.
+type GitHub struct {
+	Login    string   `json:"login"`
+	At       int64    `json:"at"`
+	Err      string   `json:"err,omitempty"`
+	Reviews  []GHItem `json:"reviews"`
+	Mine     []GHItem `json:"mine"`
+	Issues   []GHItem `json:"issues"`
+	Notifs   []GHItem `json:"notifs"`
+	ReviewsN int      `json:"reviewsN"`
+	MineN    int      `json:"mineN"`
+	IssuesN  int      `json:"issuesN"`
+	NotifsN  int      `json:"notifsN"`
+}
+
+type GHItem struct {
+	Repo    string   `json:"repo"`
+	Number  int      `json:"number,omitempty"`
+	Title   string   `json:"title"`
+	URL     string   `json:"url"`
+	Author  string   `json:"author,omitempty"`
+	Draft   bool     `json:"draft,omitempty"`
+	CI      string   `json:"ci,omitempty"`     // success, failure, pending
+	Review  string   `json:"review,omitempty"` // approved, changes, required
+	Labels  []string `json:"labels,omitempty"`
+	Kind    string   `json:"kind,omitempty"`   // notifications: PullRequest, Issue, Release…
+	Reason  string   `json:"reason,omitempty"` // notifications: review_requested, mention…
+	Updated int64    `json:"updated"`
 }
 
 // Service is one thing worth a green or red dot: a group of Docker containers, a repository's last CI run or a

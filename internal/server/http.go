@@ -69,12 +69,14 @@ func Run(ctx context.Context) error {
 	mux.HandleFunc("POST /api/sessions/focus", s.device(s.focusSession))
 	mux.HandleFunc("GET /api/layout", s.device(s.getLayout))
 	mux.HandleFunc("PUT /api/layout", s.device(s.putLayout))
+	mux.HandleFunc("POST /api/github/open", s.device(s.openGitHub))
 
 	mux.HandleFunc("POST /agent/v1/report", s.agent(s.report))
 	mux.HandleFunc("GET /agent/v1/commands", s.agent(s.commands))
 	mux.HandleFunc("POST /agent/v1/results", s.agent(s.results))
 	mux.HandleFunc("POST /agent/v1/approvals", s.agent(s.approval))
 	mux.HandleFunc("POST /agent/v1/events", s.agent(s.hookEvent))
+	mux.HandleFunc("POST /agent/v1/values", s.agent(s.pushValue))
 
 	hs := &http.Server{Addr: cfg.Listen, Handler: headers(mux), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	go func() {

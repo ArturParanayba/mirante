@@ -42,6 +42,10 @@ quer ver (Mac ou Linux) e um tablet com Safari (iPad) ou Chrome (Android). O Tai
 - **Tela do seu jeito:** páginas e colunas de widgets, em tamanho pequeno, médio ou grande, com modelos prontos
   (Padrão, Dev, Reuniões, Minimalista). Dá para arrumar no tablet (segure o dedo num card) ou na página de
   configuração, arrastando.
+- **GitHub:** PRs esperando a sua revisão (com aviso sonoro), seus PRs com o CI e as revisões, issues e
+  notificações, pelo `gh` que já está logado no computador. Só leitura.
+- **Qualquer número no tablet:** `mirante push vendas 1284` mostra o valor num widget, com um gráfico pequeno.
+  Serve para script, cron ou CI.
 
 Toque em qualquer card para ver os detalhes. O som só sai depois de um toque na tela (regra do navegador); em
 os ajustes do tablet (ícone no topo) → **Testar som** dá para conferir o volume.

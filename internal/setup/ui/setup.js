@@ -194,6 +194,7 @@ const VIEWS = {
       <button class="btn go" id="joinbtn" style="margin-top:10px">${a.joined ? 'Ligar a outro servidor' : 'Ligar'}</button><p class="err"></p></div>
     <div class="card"><h3 style="margin-top:0">Serviços mostrados no tablet</h3>
       <label style="color:var(--ink)"><input type="checkbox" id="cdocker"${a.docker === false ? '' : ' checked'}>Containers do Docker (quando o Docker está instalado)</label>
+      <label style="color:var(--ink)"><input type="checkbox" id="cgh"${a.github ? ' checked' : ''}>GitHub: PRs para revisar, meus PRs, issues e notificações (para os widgets do GitHub; usa o <code>gh</code> deste computador, só leitura)</label>
       <label>Repositórios do GitHub Actions (um por linha, dono/nome; usa o <code>gh</code> deste computador)<textarea id="cci">${esc((a.ci || []).join('\n'))}</textarea></label>
       <div class="row" style="margin-top:10px"><button class="btn n" id="ghload">Ver meus repositórios</button><button class="btn go n" id="csave">Salvar</button></div><div id="ghlist" class="list"></div><p class="err"></p></div>
     <div class="card"><h3 style="margin-top:0">Serviço do coletor ${a.service.running ? pill('ok', 'rodando') : a.service.installed ? pill('bad', 'parado') : pill('', 'não instalado')}</h3>
@@ -342,7 +343,7 @@ document.addEventListener('click', async e => {
   if (d.rmcheck) return act(b, () => api('DELETE', 'checks/' + encodeURIComponent(d.rmcheck)), 'Site removido');
   if (d.svc) return act(b, () => api('POST', 'service/' + d.svc), 'Serviço ligado');
   if (b.id === 'joinbtn') return act(b, () => api('POST', 'join', { code: $('invcode').value }), 'Ligado ao servidor');
-  if (b.id === 'csave') return act(b, () => api('POST', 'collector', { docker: $('cdocker').checked, ci: $('cci').value.split(/\s+/).filter(Boolean) }), 'Salvo');
+  if (b.id === 'csave') return act(b, () => api('POST', 'collector', { docker: $('cdocker').checked, github: $('cgh').checked, ci: $('cci').value.split(/\s+/).filter(Boolean) }), 'Salvo');
   if (b.id === 'ghload') {
     const r = await act(b, () => api('GET', 'gh/repos'), '', false);
     if (r) $('ghlist').innerHTML = r.slice(0, 40).map(n => `<div class="item"><span class="grow">${esc(n)}</span><button class="btn" data-addrepo="${esc(n)}">Adicionar</button></div>`).join('');
@@ -373,6 +374,8 @@ let WRES = [];
 let LE = null, LCAT = [], LTPL = [], LPAGE = 0, LDIRTY = false, LDRAG = null;
 const LW = [[0.8, 'estreita'], [1, 'normal'], [1.25, 'larga'], [1.5, 'mais larga']];
 const lcat = t => LCAT.find(c => c.type === t) || { name: t, sizes: ['m'], default: 'm' };
+const lnoadd = t => lcat(t).once && lplaced(t);
+let LOPEN = '';
 const lplaced = t => LE.pages.some(p => (p.cols || []).some(c => c.items.some(w => w.type === t)));
 const SZ = { s: 'pequeno', m: 'médio', l: 'grande' };
 function layoutView() {
@@ -385,10 +388,15 @@ function layoutView() {
       <button class="btn n" data-lcol="-">− Coluna</button><button class="btn n" data-lcol="+">+ Coluna</button></div>
       <div class="lcols" style="grid-template-columns:${p.cols.map(c => `minmax(0,${c.w}fr)`).join(' ')}">${p.cols.map((c, ci) => `<div class="lcol" data-ci="${ci}">
         <select data-lw="${ci}" aria-label="Largura da coluna">${LW.map(([v, n]) => `<option value="${v}"${v === LW.reduce((a, [x]) => Math.abs(x - c.w) < Math.abs(a - c.w) ? x : a, 1) ? ' selected' : ''}>largura ${n}</option>`).join('')}</select>
-        ${c.items.map((w, wi) => { const t = lcat(w.type); return `<div class="lw" draggable="true" data-ci="${ci}" data-wi="${wi}"><b>${esc(t.name)}</b>
+        ${c.items.map((w, wi) => { const t = lcat(w.type), cfg = w.cfg || {}, nm = w.type === 'value' && cfg.key ? 'Valor · ' + (cfg.label || cfg.key) : t.name;
+          const miss = (t.fields || []).some(f => f.required && !cfg[f.key]);
+          const form = LOPEN === w.id && t.fields ? `<div class="lwf">${t.fields.map(f => `<label>${esc(f.label)}<input data-lf="${ci}:${wi}:${f.key}" maxlength="200" value="${esc(cfg[f.key] || '')}" placeholder="${esc(f.placeholder || '')}"></label>`).join('')}
+            ${w.type === 'value' ? '<p class="note">Mande o valor de qualquer computador ligado ao servidor: <code>mirante push NOME 42</code></p>' : ''}${w.type.startsWith('gh-') ? '<p class="note">Vazio mostra todos. Separe com vírgula; <code>dono/*</code> pega todos de um dono. Ligue o GitHub em Coletor.</p>' : ''}</div>` : '';
+          return `<div class="lw${miss ? ' miss' : ''}" draggable="true" data-ci="${ci}" data-wi="${wi}"><b title="${esc(nm)}">${esc(nm)}</b>
+          ${t.fields ? `<button class="x cfg" data-lcfg="${esc(w.id)}" aria-label="Ajustes do widget" title="Ajustes">⋯</button>` : ''}
           ${t.sizes.length > 1 ? `<select data-lsz="${ci}:${wi}" aria-label="Tamanho">${t.sizes.map(s => `<option value="${s}"${s === w.size ? ' selected' : ''}>${SZ[s]}</option>`).join('')}</select>` : `<small>${SZ[w.size] || ''}</small>`}
-          ${t.fixed ? '<small title="É por ele que o tablet responde aos pedidos">fixo</small>' : `<button class="x" data-lrm="${ci}:${wi}" aria-label="Remover">×</button>`}</div>`; }).join('')}
-        <select data-ladd="${ci}"><option value="">+ widget</option>${LCAT.filter(t => !lplaced(t.type)).map(t => `<option value="${t.type}">${esc(t.name)}</option>`).join('')}</select></div>`).join('')}</div>`;
+          ${t.fixed ? '<small title="É por ele que o tablet responde aos pedidos">fixo</small>' : `<button class="x" data-lrm="${ci}:${wi}" aria-label="Remover">×</button>`}</div>${form}`; }).join('')}
+        <select data-ladd="${ci}"><option value="">+ widget</option>${LCAT.filter(t => !lnoadd(t.type)).map(t => `<option value="${t.type}">${esc(t.name)}</option>`).join('')}</select></div>`).join('')}</div>`;
   } else body = `<p class="note" style="margin:14px 0">${p.kind === 'deck' ? 'O deck de atalhos' : 'O quadro de tarefas do Trello'} ocupa a página inteira.</p>`;
   return `<h2>Tela do tablet</h2><p class="lead">Páginas, colunas e widgets. Depois de salvar, o tablet muda sozinho em alguns segundos. No tablet também dá para editar: segure o dedo num card, ou Ajustes → Editar a tela.</p>
     <div class="card"><h3 style="margin-top:0">Modelos prontos</h3><div class="row">${LTPL.map((t, i) => `<button class="btn n" data-ltpl="${i}" title="${esc(t.desc)}">${esc(t.name)}</button>`).join('')}</div>
@@ -402,9 +410,10 @@ function layoutView() {
 function lrender() { LDIRTY = true; $('main').innerHTML = layoutView(); }
 function lfail(msg) { const e = document.querySelector('main .err'); if (e) e.textContent = msg; else toast(msg); }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-lpg],[data-lcol],[data-lrm],[data-ltpl],[data-ladp],[data-lmv],[data-lrmp],#lsave,#lreset'); if (!b || !LE) return;
+  const b = e.target.closest('[data-lcfg],[data-lpg],[data-lcol],[data-lrm],[data-ltpl],[data-ladp],[data-lmv],[data-lrmp],#lsave,#lreset'); if (!b || !LE) return;
   e.stopImmediatePropagation();
   const d = b.dataset, p = LE.pages[LPAGE];
+  if (d.lcfg) { LOPEN = LOPEN === d.lcfg ? '' : d.lcfg; $('main').innerHTML = layoutView(); return; }
   if (d.lpg) { LPAGE = +d.lpg; $('main').innerHTML = layoutView(); return; }
   if (d.lcol) {
     if (d.lcol === '+') { if (p.cols.length >= 4) return lfail('No máximo 4 colunas'); p.cols.push({ w: 1, items: [] }); }
@@ -442,7 +451,16 @@ document.addEventListener('change', e => {
   if (t.dataset.lsz) { const [ci, wi] = t.dataset.lsz.split(':').map(Number); p.cols[ci].items[wi].size = t.value; return lrender(); }
   if (t.dataset.ladd && t.value) {
     const c = p.cols[+t.dataset.ladd]; if (c.items.length >= 8) return lfail('Essa coluna já tem 8 widgets');
-    c.items.push({ id: 'w-' + t.value, type: t.value, size: lcat(t.value).default }); return lrender();
+    let id = 'w-' + t.value, n = 2; const has = x => LE.pages.some(q => (q.cols || []).some(cc => cc.items.some(w => w.id === x)));
+    while (has(id)) id = 'w-' + t.value + '-' + n++;
+    c.items.push({ id, type: t.value, size: lcat(t.value).default }); if ((lcat(t.value).fields || []).some(f => f.required)) LOPEN = id; return lrender();
+  }
+  if (t.dataset.lf) {
+    const [ci, wi, k] = t.dataset.lf.split(':'), w = p.cols[+ci].items[+wi]; let v = t.value.trim();
+    if (k === 'key') v = v.toLowerCase();
+    w.cfg = Object.assign({}, w.cfg); if (v) w.cfg[k] = v; else delete w.cfg[k];
+    if (!Object.keys(w.cfg).length) delete w.cfg;
+    return lrender();
   }
 });
 document.addEventListener('dragstart', e => { const w = e.target.closest && e.target.closest('.lw'); if (!w) return; LDRAG = [+w.dataset.ci, +w.dataset.wi]; e.dataTransfer.effectAllowed = 'move'; w.classList.add('drag'); });

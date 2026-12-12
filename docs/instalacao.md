@@ -75,6 +75,26 @@ médio ou grande), crie páginas e aplique um modelo pronto; depois de salvar, o
 segundos. No próprio tablet: segure o dedo num card (ou Ajustes → Editar a tela) e use as setas, o tamanho e o ×.
 O widget de autorizações fica sempre na tela. A arrumação fica em `~/.local/state/mirante/layout.json` no servidor.
 
+Alguns widgets têm ajustes (o botão **⋯**): os do GitHub filtram por repositório (`dono/repo`, `dono/*`), e o
+**Valor** pede um nome.
+
+**GitHub.** Na tela **Coletor** de um computador que tenha o `gh` logado, marque **GitHub**. O coletor lê a cada
+2 minutos os PRs que esperam a sua revisão, os seus PRs abertos (com o CI e as revisões), as issues atribuídas a
+você e as notificações não lidas. Ele só lê: nada muda no GitHub. Depois ponha os widgets **GitHub · …** na tela
+(o modelo **Dev** já traz). Quando chega um PR para revisar, o tablet toca um aviso (dá para desligar nos Ajustes).
+
+**Valor (webhook).** Ponha um widget **Valor** na tela, dê um nome a ele (por exemplo `vendas`) e mande o valor de
+qualquer computador ligado ao servidor:
+
+```sh
+mirante push vendas 1284          # número: aparece grande, com um gráfico dos últimos 60
+mirante push deploy "v2.4 no ar"  # texto: aparece como está
+mirante push vendas ""            # apaga
+```
+
+Sem o `mirante`, dá para usar o `curl` com o token do coletor (o de `agent.json`):
+`curl -H "Authorization: Bearer TOKEN" -d '{"key":"vendas","value":"1284"}' https://servidor/agent/v1/values`.
+
 ## 5. Ferramentas de IA
 
 Na tela **Ferramentas de IA**, cada ferramenta mostra a mudança exata no arquivo dela antes de gravar; uma cópia do
@@ -134,6 +154,7 @@ mirante server check add NOME https://endereço [texto]
 mirante server check rm NOME | ls
 mirante pair                                 # código de pareamento do tablet
 mirante sign                                 # assina o binário no Mac
+mirante push NOME VALOR                      # mostra um valor no widget Valor do tablet
 ```
 
 Arquivos: `~/.config/mirante/server.json` (servidor), `~/.config/mirante/agent.json` (coletor; veja

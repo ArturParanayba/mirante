@@ -45,17 +45,36 @@ type WidgetType struct {
 	Default string   `json:"default"`
 	Once    bool     `json:"once"`
 	Fixed   bool     `json:"fixed,omitempty"` // cannot be removed
+	Fields  []Field  `json:"fields,omitempty"`
 }
 
+// Field is a setting of a widget, edited as a short text.
+type Field struct {
+	Key         string `json:"key"`
+	Label       string `json:"label"`
+	Placeholder string `json:"placeholder,omitempty"`
+	Required    bool   `json:"required,omitempty"`
+}
+
+var reposField = Field{Key: "repos", Label: "Só estes repositórios (opcional)", Placeholder: "dono/repo, dono/*"}
+
 var WidgetTypes = []WidgetType{
-	{"clock", "Relógio", "Hora, data, clima e o resumo do que precisa de você", []string{"m"}, "m", true, false},
-	{"meeting", "Próxima reunião", "A reunião que está acontecendo ou a próxima, com os controles", []string{"m"}, "m", true, false},
-	{"agenda", "Agenda", "Compromissos de hoje e dos próximos dias", []string{"s", "m", "l"}, "l", true, false},
-	{"approvals", "Autorizações", "Os pedidos de Permitir / Negar; sempre presente", []string{"m"}, "m", true, true},
-	{"services", "Serviços", "Sites vigiados, containers e CI, em bolinhas", []string{"m"}, "m", true, false},
-	{"sessions", "Sessões de IA", "O que está trabalhando, o que terminou e o que espera você", []string{"s", "m", "l"}, "l", true, false},
-	{"limits", "Limites de uso", "Janelas de 5 horas e semanal, com a projeção", []string{"m"}, "m", true, false},
-	{"computers", "Computadores", "CPU, memória, discos e rede de cada computador", []string{"m", "l"}, "l", true, false},
+	{"clock", "Relógio", "Hora, data, clima e o resumo do que precisa de você", []string{"m"}, "m", true, false, nil},
+	{"meeting", "Próxima reunião", "A reunião que está acontecendo ou a próxima, com os controles", []string{"m"}, "m", true, false, nil},
+	{"agenda", "Agenda", "Compromissos de hoje e dos próximos dias", []string{"s", "m", "l"}, "l", true, false, nil},
+	{"approvals", "Autorizações", "Os pedidos de Permitir / Negar; sempre presente", []string{"m"}, "m", true, true, nil},
+	{"services", "Serviços", "Sites vigiados, containers e CI, em bolinhas", []string{"m"}, "m", true, false, nil},
+	{"sessions", "Sessões de IA", "O que está trabalhando, o que terminou e o que espera você", []string{"s", "m", "l"}, "l", true, false, nil},
+	{"limits", "Limites de uso", "Janelas de 5 horas e semanal, com a projeção", []string{"m"}, "m", true, false, nil},
+	{"computers", "Computadores", "CPU, memória, discos e rede de cada computador", []string{"m", "l"}, "l", true, false, nil},
+	{"gh-reviews", "GitHub · revisões", "PRs esperando a sua revisão, com aviso quando chega um", []string{"s", "m", "l"}, "m", true, false, []Field{reposField}},
+	{"gh-prs", "GitHub · meus PRs", "Seus PRs abertos, com o CI e as revisões", []string{"s", "m", "l"}, "m", true, false, []Field{reposField}},
+	{"gh-issues", "GitHub · issues", "Issues atribuídas a você", []string{"s", "m", "l"}, "m", true, false, []Field{reposField}},
+	{"gh-notifs", "GitHub · notificações", "Notificações não lidas do GitHub", []string{"s", "m", "l"}, "m", true, false, []Field{reposField}},
+	{"value", "Valor (webhook)", "Um número ou texto que você manda com mirante push NOME VALOR", []string{"s", "m"}, "s", false, false, []Field{
+		{Key: "key", Label: "Nome do valor", Placeholder: "vendas", Required: true},
+		{Key: "label", Label: "Título (opcional)", Placeholder: "Vendas hoje"},
+		{Key: "unit", Label: "Unidade (opcional)", Placeholder: "R$, %, ms"}}},
 }
 
 var PageKinds = map[string]string{"cols": "Colunas", "deck": "Deck de atalhos", "tarefas": "Tarefas (Trello)"}
@@ -165,8 +184,13 @@ func (l *Layout) Normalize() error {
 					return errors.New("ajustes demais num widget")
 				}
 				for k, v := range w.Cfg {
-					if !cfgKey.MatchString(k) || len(v) > 200 {
+					if !cfgKey.MatchString(k) || len(v) > 200 || !hasField(t, k) {
 						return errors.New("ajuste de widget inválido")
+					}
+				}
+				for _, f := range t.Fields {
+					if f.Required && strings.TrimSpace(w.Cfg[f.Key]) == "" {
+						return fmt.Errorf("o widget %s precisa de: %s", t.Name, strings.ToLower(f.Label))
 					}
 				}
 			}
@@ -189,6 +213,15 @@ func (l *Layout) Normalize() error {
 		}
 	}
 	return nil
+}
+
+func hasField(t *WidgetType, k string) bool {
+	for _, f := range t.Fields {
+		if f.Key == k {
+			return true
+		}
+	}
+	return false
 }
 
 func contains(a []string, s string) bool {
@@ -220,11 +253,15 @@ func Templates() []Template {
 				{1.12, []Widget{w("approvals", "m"), w("services", "m"), w("sessions", "l")}},
 				{1, []Widget{w("limits", "m"), w("computers", "l")}},
 			}}, deck, tasks}}},
-		{"dev", "Dev", "Sessões de IA em destaque; a agenda numa página separada.", Layout{1, []Page{
+		{"dev", "Dev", "Sessões de IA em destaque, os PRs do GitHub ao lado; a agenda numa página separada.", Layout{1, []Page{
 			{ID: "trabalho", Name: "Trabalho", Kind: "cols", Cols: []Column{
 				{0.95, []Widget{w("clock", "m"), w("approvals", "m"), w("limits", "m")}},
 				{1.3, []Widget{w("sessions", "l")}},
-				{0.95, []Widget{w("services", "m"), w("computers", "l")}},
+				{1.05, []Widget{w("gh-reviews", "m"), w("gh-prs", "l"), w("services", "m")}},
+			}},
+			{ID: "sistema", Name: "Sistema", Kind: "cols", Cols: []Column{
+				{1, []Widget{w("gh-issues", "l")}},
+				{1.2, []Widget{w("computers", "l")}},
 			}},
 			{ID: "agenda", Name: "Agenda", Kind: "cols", Cols: []Column{
 				{1, []Widget{w("meeting", "m")}},
