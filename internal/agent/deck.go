@@ -94,7 +94,16 @@ func openApp(ctx context.Context, name string) error {
 	if runtime.GOOS != "darwin" {
 		return errors.New("abrir app só funciona no Mac")
 	}
-	return run(ctx, 15*time.Second, "/usr/bin/open", "-a", name)
+	return stuckApp(name, run(ctx, 15*time.Second, "/usr/bin/open", "-a", name))
+}
+
+// stuckApp turns macOS's "Apple event timed out" (-1712) into what to do: the app is open but frozen, and
+// opening it again can't help until it is quit.
+func stuckApp(name string, err error) error {
+	if err != nil && strings.Contains(err.Error(), "-1712") {
+		return fmt.Errorf("o %s está aberto no Mac, mas não responde: feche-o (⌥⌘Esc → Forçar Encerrar) e tente de novo", name)
+	}
+	return err
 }
 
 func openURL(ctx context.Context, u string) error {
@@ -170,13 +179,17 @@ func media(ctx context.Context, a string) error {
 	if verb == "" {
 		return errors.New("ação de mídia desconhecida")
 	}
-	return osa(ctx, fmt.Sprintf(`if application "Spotify" is running then
+	player := "Spotify"
+	if !running("Spotify") {
+		player = "Música"
+	}
+	return stuckApp(player, osa(ctx, fmt.Sprintf(`if application "Spotify" is running then
 	tell application "Spotify" to %[1]s
 else if application "Music" is running then
 	tell application "Music" to %[1]s
 else
 	error "Nenhum player aberto (Spotify ou Música)"
-end if`, verb))
+end if`, verb)))
 }
 
 // runButton runs a button from this computer's own config.
