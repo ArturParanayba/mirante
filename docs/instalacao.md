@@ -49,6 +49,18 @@ servidor e no tablet, na mesma conta, e ligue **HTTPS Certificates** no painel d
 o servidor com `tailscale serve` na porta 443 (ou 8443, se a 443 já é usada) e o endereço fica
 `https://servidor.sua-rede.ts.net`.
 
+**Pela internet, sem VPN.** Com o Tailscale em uso, a tela **Conexão** tem **Abrir para a internet**: o
+[Funnel](https://tailscale.com/kb/1223/funnel) do Tailscale passa a atender o mesmo endereço de qualquer lugar, num
+tablet sem o app do Tailscale (só nas portas 443, 8443 e 10000). Na primeira vez, o Tailscale pode pedir para liberar o
+Funnel na sua conta, e a página mostra o link. O que protege o painel:
+
+- quem não tem um tablet pareado só vê a tela de pareamento;
+- um tablet só pareia pela internet com um código gerado para isso (tela **Tablets**, marque "vai parear pela
+  internet"); os códigos valem 10 minutos, uma vez, com no máximo 5 tentativas por minuto;
+- **Remover** na tela **Tablets** tira o acesso de um tablet em segundos;
+- a opção "Pela internet, só ver o painel" deixa as autorizações, os botões e a arrumação da tela só para o Tailscale
+  e a rede de casa.
+
 **Só na rede de casa.** Sem VPN e sem cadastro, mas tablet e computadores precisam estar no mesmo Wi-Fi. O servidor
 escuta num endereço da rede local (reserve esse endereço no roteador, para ele não mudar) e o tablet abre pelo nome
 `computador.local` ou pelo IP.
@@ -105,6 +117,11 @@ Sem o `mirante`, dá para usar o `curl` com o token do coletor (o de `agent.json
   Música, com tocar/pausar e próxima. Na primeira vez o Mac pede permissão de Automação para o Mirante.
 - **Relógios do mundo:** no ajuste, as cidades no formato `Nome=fuso`, como
   `Lisboa=Europe/Lisbon, Nova York=America/New_York`.
+
+**Atualizar.** Em **Versão e atualização**, a página mostra a versão deste computador e a publicada no GitHub, com
+as novidades. **Atualizar** baixa a versão, confere a soma SHA-256, troca o programa (o anterior fica ao lado, com
+`.prev`), assina no Mac quando há o certificado Mirante Local e reinicia o servidor e o coletor. **Voltar para…**
+desfaz. Cada computador atualiza pela própria página; o tablet recarrega sozinho.
 
 ## 5. Ferramentas de IA
 

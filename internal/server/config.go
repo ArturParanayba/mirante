@@ -28,9 +28,10 @@ type Config struct {
 	Trello             *TrelloCfg    `json:"trello,omitempty"`
 	Weather            *WeatherCfg   `json:"weather,omitempty"`
 	Checks             []CheckCfg    `json:"checks,omitempty"`
-	Mode               string        `json:"mode,omitempty"`      // tailscale | lan (see Network)
-	PublicURL          string        `json:"publicUrl,omitempty"` // the address tablets and computers use
-	TLS                bool          `json:"tls,omitempty"`       // lan mode: serve HTTPS with the local certificate authority
+	Mode               string        `json:"mode,omitempty"`             // tailscale | lan (see Network)
+	PublicURL          string        `json:"publicUrl,omitempty"`        // the address tablets and computers use
+	TLS                bool          `json:"tls,omitempty"`              // lan mode: serve HTTPS with the local certificate authority
+	InternetReadOnly   bool          `json:"internetReadOnly,omitempty"` // through Tailscale Funnel tablets only look: no approvals, no commands
 }
 
 type AgentCfg struct {

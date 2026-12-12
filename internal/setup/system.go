@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // ---------- services ----------
@@ -178,6 +179,7 @@ type Tailscale struct {
 	Ports     []string `json:"ports"`     // ports `tailscale serve` already uses
 	OurPort   string   `json:"ourPort"`   // the port that already serves Mirante, if any
 	Userspace bool     `json:"userspace"` // tailscaled runs in userspace mode (collectors need its SOCKS5 proxy)
+	Funnel    bool     `json:"funnel"`    // our address is also open on the internet (Tailscale Funnel)
 }
 
 func tailscaleBin() string {
@@ -231,6 +233,7 @@ func TailscaleState(ctx context.Context) Tailscale {
 			Web map[string]struct {
 				Handlers map[string]struct{ Proxy string }
 			}
+			AllowFunnel map[string]bool
 		}
 		if json.Unmarshal([]byte(sv), &cfg) == nil {
 			for p := range cfg.TCP {
@@ -241,6 +244,7 @@ func TailscaleState(ctx context.Context) Tailscale {
 					if strings.Contains(h.Proxy, "127.0.0.1:8787") || strings.Contains(h.Proxy, "localhost:8787") {
 						if _, port, err := net.SplitHostPort(hp); err == nil {
 							t.OurPort = port
+							t.Funnel = cfg.AllowFunnel[hp]
 						}
 					}
 				}
@@ -336,4 +340,47 @@ func OpenPane(key string) error {
 		return errors.New("painel desconhecido")
 	}
 	return exec.Command("/usr/bin/open", u).Start()
+}
+
+// funnelURL finds the address Tailscale shows when Funnel is not yet allowed for this computer.
+var funnelURL = regexp.MustCompile(`https://login\.tailscale\.com/\S+`)
+
+// TailscaleFunnel opens (or closes) the server's Tailscale address to the internet, so a tablet without the
+// Tailscale app reaches it. Pairing still guards everything; closing goes back to the tailnet only.
+func TailscaleFunnel(ctx context.Context, on bool) error {
+	t := TailscaleState(ctx)
+	if !t.Running || t.OurPort == "" {
+		return errors.New("primeiro ligue o servidor pelo Tailscale (botão Usar o Tailscale)")
+	}
+	port := t.OurPort
+	if on {
+		if port != "443" && port != "8443" && port != "10000" {
+			return errors.New("o Funnel só funciona nas portas 443, 8443 e 10000")
+		}
+		cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		defer cancel()
+		out, err := tsRun(cctx, "funnel", "--bg", "--yes", "--https="+port, "http://127.0.0.1:8787")
+		if u := funnelURL.FindString(out); u != "" && (err != nil || !TailscaleState(ctx).Funnel) {
+			return fmt.Errorf("o Funnel ainda não está liberado na sua conta do Tailscale. Abra %s, libere para este computador e toque em Abrir de novo", u)
+		}
+		if err != nil {
+			return fmt.Errorf("tailscale funnel: %s", out)
+		}
+		if !TailscaleState(ctx).Funnel {
+			return errors.New("o Tailscale não confirmou o Funnel; veja `tailscale funnel status` neste computador")
+		}
+		return nil
+	}
+	if out, err := tsRun(ctx, "funnel", "--https="+port, "off"); err != nil && TailscaleState(ctx).Funnel {
+		return fmt.Errorf("tailscale funnel: %s", out)
+	}
+	if TailscaleState(ctx).OurPort == "" { // turning Funnel off may take the tailnet address with it: put it back
+		if _, err := TailscaleServe(ctx, port); err != nil {
+			return err
+		}
+	}
+	if TailscaleState(ctx).Funnel {
+		return errors.New("o Funnel continua ligado; veja `tailscale funnel status` neste computador")
+	}
+	return nil
 }

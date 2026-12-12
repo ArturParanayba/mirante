@@ -30,8 +30,10 @@ const SECTIONS = [
   ['agendas', 'Agendas', 'SERVIDOR'], ['trello', 'Trello', 'SERVIDOR'], ['clima', 'Clima', 'SERVIDOR'], ['sites', 'Sites vigiados', 'SERVIDOR'],
   ['servico', 'Serviço do servidor', 'SERVIDOR'],
   ['coletor', 'Coletor', 'ESTE COMPUTADOR'], ['deck', 'Botões do deck', 'ESTE COMPUTADOR'], ['ias', 'Ferramentas de IA', 'ESTE COMPUTADOR'],
-  ['permissoes', 'Permissões do Mac', 'ESTE COMPUTADOR'], ['assinatura', 'Assinatura do Mac', 'ESTE COMPUTADOR']
+  ['permissoes', 'Permissões do Mac', 'ESTE COMPUTADOR'], ['assinatura', 'Assinatura do Mac', 'ESTE COMPUTADOR'],
+  ['versao', 'Versão e atualização', 'ESTE COMPUTADOR']
 ];
+let UPD = null;
 function visible(id) {
   const sv = !!S.server, mac = S.os === 'darwin';
   if (id === 'inicio') return true;
@@ -56,6 +58,7 @@ function dot(id) {
     case 'ias': return ag.hooks.some(h => h.installed) ? (ag.hooks.some(h => h.installed && !h.current) ? 'warn' : 'ok') : '';
     case 'permissoes': { const p = ag.perms; return !p ? '' : p.accessibility === 'ok' ? 'ok' : p.accessibility === 'denied' ? 'bad' : 'warn'; }
     case 'assinatura': return ag.sign.signed ? 'ok' : 'warn';
+    case 'versao': return !UPD ? '' : UPD.state === 'new' ? 'warn' : UPD.state === 'error' ? '' : 'ok';
   }
   return '';
 }
@@ -73,6 +76,7 @@ async function load() {
   $('sub').textContent = `${S.host} · Mirante ${S.version}`;
   if (!cur) cur = S.server || S.agent.joined ? (S.server ? 'conexao' : 'coletor') : 'inicio';
   nav(); await show(cur, true);
+  if (!UPD) api('GET', 'update').then(u => { UPD = u; nav(); }).catch(() => {});
 }
 let seq = 0;
 async function show(id, keep) {
@@ -110,6 +114,19 @@ const VIEWS = {
       <button class="btn go n" data-net="tailscale"${ts.installed && ts.running && ts.https ? '' : ' disabled'}>Usar o Tailscale</button></div>
       ${ts.userspace ? '<p class="note">O Tailscale deste computador roda em modo userspace: o coletor usa o proxy dele sozinho.</p>' : ''}
       <p class="err"></p></div>
+    ${ts.running && ts.ourPort ? `<div class="card"><h3 style="margin-top:0">Acesso pela internet, sem VPN ${ts.funnel ? pill('warn', 'aberto na internet') : pill('', 'só no Tailscale')}</h3>
+      <p class="note">Com o <b>Funnel</b> do Tailscale, o mesmo endereço (<code>https://${esc(ts.dnsName)}${ts.ourPort === '443' ? '' : ':' + esc(ts.ourPort)}</code>) abre de qualquer lugar, num tablet sem o app do Tailscale. Os computadores também podem se conectar por ele.</p>
+      <ul class="note" style="margin:8px 0 0 18px;padding:0">
+        <li>Quem não tem um tablet pareado só vê a tela de pareamento: nada do painel, nenhum comando.</li>
+        <li>Os códigos de pareamento valem 10 minutos e uma vez só, com no máximo 5 tentativas por minuto.</li>
+        <li>Um tablet perdido sai na tela <b>Tablets</b> (Remover) e perde o acesso em segundos.</li>
+        <li>Qualquer pessoa consegue ver que existe um Mirante nesse endereço.</li></ul>
+      ${ts.ourPort === '443' || ts.ourPort === '8443' || ts.ourPort === '10000' ? '' : '<p class="warn">O Funnel só funciona nas portas 443, 8443 e 10000: escolha uma delas acima e toque em Usar o Tailscale.</p>'}
+      <p class="note">Na primeira vez, o Tailscale pode pedir para liberar o Funnel na sua conta: a página mostra o link.</p>
+      <label style="color:var(--ink)"><input type="checkbox" id="netro"${sv.internetReadOnly ? ' checked' : ''}>Pela internet, só ver o painel: responder autorizações, acionar botões e mexer na tela só pelo Tailscale ou em casa</label>
+      <p class="note">Tablets novos só pareiam pela internet com um código gerado para isso (tela Tablets).</p>
+      <div class="row" style="margin-top:10px">${ts.funnel ? '<button class="btn red n" data-funnel="off">Fechar para a internet</button>' : '<button class="btn go n" data-funnel="on">Abrir para a internet</button>'}</div>
+      <p class="err"></p></div>` : ''}
     <div class="card"><h3 style="margin-top:0">Só na rede de casa</h3>
       <p class="note">Sem VPN e sem cadastro, mas o tablet e os computadores precisam estar no mesmo Wi-Fi. Fora de casa não conecta. Vale reservar o endereço deste computador no roteador, para ele não mudar.</p>
       ${lan.ips && lan.ips.length ? `<div class="row"><label>Endereço deste computador<select id="lanip">${lan.ips.map(ip => `<option>${esc(ip)}</option>`).join('')}</select></label>
@@ -120,11 +137,25 @@ const VIEWS = {
       <p class="err"></p></div>`;
   },
 
+  versao: async () => {
+    const u = UPD = await api('GET', 'update'); nav();
+    const st = { new: pill('warn', 'nova versão: ' + u.latest), current: pill('ok', 'em dia'), ahead: pill('ok', 'à frente da publicada'), dev: pill('', 'versão de desenvolvimento'), error: pill('bad', 'sem resposta do GitHub') }[u.state];
+    return `<h2>Versão e atualização</h2><p class="lead">Este computador roda o Mirante <b>${esc(u.current)}</b>. A atualização baixa a versão publicada no GitHub, confere a soma SHA-256, troca o programa${S.os === 'darwin' ? ', assina com o certificado Mirante Local quando este Mac tem um (assim as permissões continuam valendo)' : ''} e reinicia o servidor e o coletor deste computador.</p>
+    <div class="card"><h3 style="margin-top:0">Versão publicada ${st}</h3>
+      ${u.err ? `<p class="warn">${esc(u.err)}</p>` : `<p class="note">${esc(u.latest)}${u.date ? ' · ' + esc(u.date) : ''} · <a href="${esc(u.url)}" target="_blank" rel="noopener">ver no GitHub</a></p>`}
+      ${u.notes ? `<pre class="relnotes">${esc(u.notes)}</pre>` : ''}
+      ${!u.writable ? `<p class="warn">Sem permissão para trocar ${esc(u.path)}: atualize pelo terminal (curl … install.sh | sh).</p>` : ''}
+      <div class="row" style="margin-top:10px">${u.latest && u.writable ? `<button class="btn n ${u.state === 'new' ? 'go' : ''}" id="updbtn" data-tag="${esc(u.latest)}">${u.state === 'new' ? 'Atualizar para ' + esc(u.latest) : 'Instalar ' + esc(u.latest) + ' mesmo assim'}</button>` : ''}
+        ${u.prev ? `<button class="btn n" id="rollbtn">Voltar para ${esc(u.prev)}</button>` : ''}</div>
+      <p class="note">Outros computadores atualizam pela página de configuração de cada um. O tablet recarrega sozinho.</p><p class="err"></p></div>`;
+  },
+
   tablets: async () => {
     const sv = S.server;
     return `<h2>Tablets</h2><p class="lead">iPad ou tablet Android. Gere um código e aponte a câmera do tablet para o QR code.</p>
-    <div class="card"><button class="btn go" id="pairbtn">Parear tablet</button><div id="pairout"></div><p class="err"></p></div>
-    <h3>Pareados</h3><div class="list">${(sv.devices || []).length ? sv.devices.map(d => `<div class="item"><span class="grow">${esc(d.name)}</span><small>desde ${new Date(d.createdAt).toLocaleDateString('pt-BR')} · visto ${new Date(d.seenAt).toLocaleString('pt-BR')}</small></div>`).join('') : '<p class="note">Nenhum ainda.</p>'}</div>`;
+    <div class="card"><div class="row"><button class="btn go n" id="pairbtn">Parear tablet</button>
+      ${sv.mode === 'tailscale' || sv.mode === 'antigo' ? '<label class="n" style="color:var(--ink);margin:0"><input type="checkbox" id="pairnet">Este tablet vai parear pela internet (sem o app do Tailscale)</label>' : ''}</div><div id="pairout"></div><p class="err"></p></div>
+    <h3>Pareados</h3><div class="list">${(sv.devices || []).length ? sv.devices.map(d => `<div class="item"><span class="grow">${esc(d.name)}</span><small>desde ${new Date(d.createdAt).toLocaleDateString('pt-BR')} · visto ${new Date(d.seenAt).toLocaleString('pt-BR')}</small>${d.id ? `<button class="btn red n" data-rmdev="${esc(d.id)}" data-name="${esc(d.name)}">Remover</button>` : ''}</div>`).join('') : '<p class="note">Nenhum ainda.</p>'}</div>`;
   },
 
   computadores: async () => {
@@ -277,6 +308,7 @@ document.addEventListener('change', e => {
     row.outerHTML = btnRow(b);
   }
   if (t.id === 'tboard' && t.value) loadLists(t.value);
+  if (t.id === 'netro') act(t, () => api('POST', 'internet', { readOnly: t.checked }), t.checked ? 'Pela internet: só ver' : 'Pela internet: tudo liberado');
 });
 async function loadLists(board) {
   const box = $('tlists'), t = S.server.trello || {};
@@ -296,6 +328,27 @@ document.addEventListener('click', async e => {
   if (d.go) return show(d.go);
   if (b.id === 'done') { await api('POST', 'done').catch(() => {}); document.body.innerHTML = '<main><h2>Pronto.</h2><p class="lead">A página de configuração foi fechada. Para abrir de novo: <code>mirante setup</code>.</p></main>'; return; }
   if (d.role) { flow = d.role; return show(flow === 'join' ? 'coletor' : 'conexao'); }
+  if (d.funnel) {
+    if (d.funnel === 'on' && !confirm('Abrir o painel para a internet? Só tablets pareados verão alguma coisa.')) return;
+    return act(b, () => api('POST', 'tailscale/funnel', { on: d.funnel === 'on' }), d.funnel === 'on' ? 'Aberto para a internet' : 'Fechado: só pelo Tailscale').then(() => show('conexao'));
+  }
+  if (d.rmdev) {
+    if (!confirm(`Remover ${d.name}? Ele perde o acesso em segundos e precisa parear de novo.`)) return;
+    return act(b, () => api('POST', 'devices/remove', { id: d.rmdev }), 'Tablet removido').then(() => show('tablets'));
+  }
+  if (b.id === 'updbtn') {
+    if (!confirm(`Instalar o Mirante ${d.tag} neste computador? O servidor e o coletor daqui reiniciam.`)) return;
+    b.textContent = 'Baixando…';
+    const r = await act(b, () => api('POST', 'update', { tag: d.tag }), '', false);
+    if (r && r.ok) { $('main').innerHTML = `<h2>Atualizado</h2><p class="lead">Agora este computador roda o Mirante <b>${esc(r.version)}</b>. O servidor e o coletor já reiniciaram. Esta página ainda é da versão antiga: feche e abra de novo com <code>mirante setup</code>.</p>`; }
+    return;
+  }
+  if (b.id === 'rollbtn') {
+    if (!confirm('Voltar para a versão anterior? O servidor e o coletor daqui reiniciam.')) return;
+    const r = await act(b, () => api('POST', 'update/rollback'), '', false);
+    if (r && r.ok) { $('main').innerHTML = `<h2>Versão anterior</h2><p class="lead">Este computador voltou para o Mirante <b>${esc(r.version)}</b>. Feche esta página e abra de novo com <code>mirante setup</code>.</p>`; }
+    return;
+  }
   if (d.net) {
     const body = d.net === 'tailscale' ? { mode: 'tailscale', port: $('tsport').value } :
       { mode: 'lan', ip: $('lanip').value, name: $('lanname').value === 'host' ? $('lanname').selectedOptions[0].textContent.split(' ')[0] : $('lanip').value, tls: $('lantls').checked };
@@ -309,7 +362,7 @@ document.addEventListener('click', async e => {
     return;
   }
   if (b.id === 'pairbtn') {
-    const r = await act(b, () => api('POST', 'pair'), '', false);
+    const r = await act(b, () => api('POST', 'pair', { internet: !!($('pairnet') && $('pairnet').checked) }), '', false);
     if (r) {
       $('pairout').innerHTML = `${r.profile ? `<h3>1. Instale o certificado deste computador (uma vez)</h3><div class="qr"><img src="${r.profileQr}" alt="QR code do certificado"><div>
           <p><b>iPad:</b> aponte a câmera, baixe o perfil e instale em Ajustes → Geral → VPN e Gerenciamento de Dispositivo. Depois ligue a confiança em Ajustes → Geral → Sobre → <b>Ajustes de Confiança de Certificados</b>.</p>

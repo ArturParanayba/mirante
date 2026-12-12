@@ -226,6 +226,10 @@ func (s *srv) device(next http.HandlerFunc) http.HandlerFunc {
 			fail(w, http.StatusUnauthorized, "parear")
 			return
 		}
+		if r.Method != http.MethodGet && s.h.cfg.InternetReadOnly && fromInternet(r) {
+			fail(w, http.StatusForbidden, "pela internet o painel está só para ver: responda pelo Tailscale ou em casa")
+			return
+		}
 		next(w, r)
 	}
 }
@@ -286,6 +290,10 @@ func (s *srv) pair(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, "código inválido ou vencido")
 		return
 	}
+	if fromInternet(r) && !pf.Internet {
+		fail(w, http.StatusForbidden, "este código só vale pelo Tailscale ou pela rede de casa: gere um código \"pela internet\" na página de configuração")
+		return
+	}
 	_ = os.Remove(pairPath()) // one use only
 	tok := randToken(32)
 	name := strings.TrimSpace(in.Name)
@@ -337,6 +345,9 @@ func (s *srv) stream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-ping.C:
+			if c, err := r.Cookie(cookieName); err != nil || !s.h.hasDevice(hashToken(c.Value)) {
+				return // the tablet was removed
+			}
 			if _, err := w.Write([]byte(": ping\n\n")); err != nil {
 				return
 			}

@@ -18,7 +18,8 @@ type Stored struct {
 
 type Device struct {
 	Name        string `json:"name"`
-	TokenSHA256 string `json:"tokenSha256"`
+	TokenSHA256 string `json:"tokenSha256,omitempty"`
+	ID          string `json:"id,omitempty"` // only in Devices(): the start of the token hash
 	CreatedAt   int64  `json:"createdAt"`
 	SeenAt      int64  `json:"seenAt"`
 }
@@ -64,14 +65,18 @@ func (s *Stored) save() error { return writePrivate(statePath(), s) }
 type pairFile struct {
 	CodeSHA256 string `json:"codeSha256"`
 	Expires    int64  `json:"expires"`
+	Internet   bool   `json:"internet,omitempty"` // the code also works from the internet (Tailscale Funnel)
 }
 
 func pairPath() string { return filepath.Join(StateDir(), "pair.json") }
 
-func NewPairCode() (string, error) {
+func NewPairCode() (string, error) { return NewPairCodeFor(false) }
+
+// NewPairCodeFor makes a pairing code; only one made for the internet pairs a tablet that comes through Funnel.
+func NewPairCodeFor(internet bool) (string, error) {
 	raw := randToken(5)[:8]
 	code := raw[:4] + "-" + raw[4:]
-	if err := writePrivate(pairPath(), pairFile{CodeSHA256: hashToken(raw), Expires: time.Now().Add(10 * time.Minute).UnixMilli()}); err != nil {
+	if err := writePrivate(pairPath(), pairFile{CodeSHA256: hashToken(raw), Expires: time.Now().Add(10 * time.Minute).UnixMilli(), Internet: internet}); err != nil {
 		return "", err
 	}
 	return code, nil

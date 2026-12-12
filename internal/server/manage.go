@@ -351,7 +351,7 @@ func Devices() []Device {
 	s := loadStored()
 	out := make([]Device, 0, len(s.Devices))
 	for _, d := range s.Devices {
-		out = append(out, Device{Name: d.Name, CreatedAt: d.CreatedAt, SeenAt: d.SeenAt})
+		out = append(out, Device{Name: d.Name, ID: deviceID(d.TokenSHA256), CreatedAt: d.CreatedAt, SeenAt: d.SeenAt})
 	}
 	return out
 }

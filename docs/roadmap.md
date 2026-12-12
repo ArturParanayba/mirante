@@ -35,8 +35,10 @@ mesmas funções dos comandos de terminal. A configuração nunca é feita pelo 
 - [x] Rede de casa com HTTPS opcional: certificado local e perfil para instalar no iPad.
 - [x] Sem HTTPS, avisar que a tela não fica acesa sozinha (usar Bloqueio Automático "Nunca").
 - [x] Modo Tailscale: verificar instalação e publicar o HTTPS com um botão.
-- [ ] Depois: endereço público por túnel, com pareamento só local, limite de tentativas, revogação de iPads e opção de
-      desligar autorizações vindas de fora.
+- [x] Acesso pela internet sem VPN (Tailscale Funnel), com pareamento pela internet só com código próprio, limite de
+      tentativas, remoção de tablets e opção "pela internet, só ver".
+- [x] Atualizar pela página de configuração (release do GitHub conferida pelo SHA256SUMS, assinada no Mac, com volta
+      para a versão anterior).
 - [x] Mensagem clara no iPad: "iPad sem conexão" é diferente de "servidor sem internet".
 
 ## 4. Qualquer ferramenta de IA

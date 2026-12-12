@@ -19,7 +19,12 @@ Por isso, o desenho parte de cinco regras:
    nos arquivos das ferramentas de IA.
 4. **Autorizações são de uso único.** O painel responde "permitir uma vez" ou "negar"; nunca grava uma regra
    de "sempre permitir". Sem resposta dentro do prazo, o pedido volta para o terminal.
-5. **Segredos ficam fora do repositório.** Tokens (Trello, Google Agenda, pareamento) ficam em
+5. **Internet só se você abrir.** Por padrão o painel só existe no Tailscale ou na rede de casa. Com "Abrir para a
+   internet" (Tailscale Funnel), quem não tem um tablet pareado só vê a tela de pareamento; um código só pareia pela
+   internet se foi gerado para isso; um tablet removido perde o acesso em segundos; e dá para deixar a internet só
+   para ver (sem autorizações nem comandos). O servidor reconhece um pedido da internet pelo cabeçalho
+   `Tailscale-Funnel-Request`, que só o tailscaled põe (e apaga se o cliente mandar).
+6. **Segredos ficam fora do repositório.** Tokens (Trello, Google Agenda, pareamento) ficam em
    `~/.config/mirante/`, com permissão `0600`. O repositório tem só exemplos (`*.example`).
 
 O Mirante não envia telemetria. As únicas chamadas para fora são as que você configurar

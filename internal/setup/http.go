@@ -14,6 +14,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -154,6 +155,7 @@ func do(w http.ResponseWriter, r *http.Request, restart string, f func() error) 
 type serverView struct {
 	Mode      string               `json:"mode"`
 	PublicURL string               `json:"publicUrl"`
+	ReadOnly  bool                 `json:"internetReadOnly"`
 	TLS       bool                 `json:"tls"`
 	Agents    []server.AgentCfg    `json:"agents"`
 	Calendars []server.CalendarCfg `json:"calendars"`
@@ -189,7 +191,7 @@ func (p *page) status(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	out := map[string]any{"version": agent.Version, "os": runtime.GOOS, "host": hostName()}
 	if sc, err := server.LoadConfig(); err == nil {
-		v := serverView{Mode: sc.Mode, PublicURL: sc.PublicURL, TLS: sc.TLS, Checks: sc.Checks, Devices: server.Devices()}
+		v := serverView{Mode: sc.Mode, PublicURL: sc.PublicURL, TLS: sc.TLS, ReadOnly: sc.InternetReadOnly, Checks: sc.Checks, Devices: server.Devices()}
 		for _, a := range sc.Agents {
 			v.Agents = append(v.Agents, server.AgentCfg{ID: a.ID, Name: a.Name})
 		}
@@ -235,6 +237,50 @@ func (p *page) routes(m *http.ServeMux) {
 	m.HandleFunc("GET /api/status", p.status)
 	m.HandleFunc("GET /api/network", func(w http.ResponseWriter, r *http.Request) {
 		jsonOut(w, map[string]any{"tailscale": TailscaleState(r.Context()), "lan": LANState(r.Context())})
+	})
+	m.HandleFunc("POST /api/tailscale/funnel", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ On bool }
+		if !readIn(w, r, &in) {
+			return
+		}
+		do(w, r, "", func() error { return TailscaleFunnel(r.Context(), in.On) })
+	})
+	m.HandleFunc("POST /api/internet", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ ReadOnly bool }
+		if !readIn(w, r, &in) {
+			return
+		}
+		do(w, r, "server", func() error { return server.PutInternet(in.ReadOnly) })
+	})
+	m.HandleFunc("POST /api/devices/remove", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ ID string }
+		if !readIn(w, r, &in) {
+			return
+		}
+		do(w, r, "", func() error { return server.RemoveDevice(in.ID) })
+	})
+	m.HandleFunc("GET /api/update", func(w http.ResponseWriter, r *http.Request) {
+		jsonOut(w, CheckUpdate(r.Context()))
+	})
+	m.HandleFunc("POST /api/update", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ Tag string }
+		if !readIn(w, r, &in) {
+			return
+		}
+		v, err := Update(r.Context(), in.Tag)
+		if err != nil {
+			jsonErr(w, 400, err.Error())
+			return
+		}
+		jsonOut(w, map[string]any{"ok": true, "version": v})
+	})
+	m.HandleFunc("POST /api/update/rollback", func(w http.ResponseWriter, r *http.Request) {
+		v, err := Rollback(r.Context())
+		if err != nil {
+			jsonErr(w, 400, err.Error())
+			return
+		}
+		jsonOut(w, map[string]any{"ok": true, "version": v})
 	})
 	m.HandleFunc("POST /api/network", func(w http.ResponseWriter, r *http.Request) {
 		var in NetChoice
@@ -318,7 +364,9 @@ func (p *page) routes(m *http.ServeMux) {
 			jsonErr(w, 400, "escolha primeiro como o servidor é acessado (Conexão)")
 			return
 		}
-		code, err := server.NewPairCode()
+		var in struct{ Internet bool }
+		_ = json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&in)
+		code, err := server.NewPairCodeFor(in.Internet)
 		if err != nil {
 			jsonErr(w, 500, err.Error())
 			return

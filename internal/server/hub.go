@@ -78,6 +78,7 @@ func NewHub(cfg *Config) *Hub {
 	for _, a := range cfg.Agents {
 		h.machines[a.ID] = &machine{cfg: a, wake: make(chan struct{}, 1)}
 	}
+	h.applyRevokes()
 	return h
 }
 

@@ -63,6 +63,7 @@ func (h *Hub) watchLayout(ctx context.Context) {
 			return
 		case <-t.C:
 		}
+		h.applyRevokes()
 		m := layoutMod()
 		h.mu.Lock()
 		same := m.Equal(h.layoutAt)
