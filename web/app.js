@@ -734,7 +734,7 @@ if (DEMO) {                                                   // sample data, fi
 if (DEMO) {
   const pr = (repo, number, title, extra, m) => Object.assign({ repo: 'exemplo/' + repo, number, title, url: `https://github.com/exemplo/${repo}/pull/${number}`, updated: t0 - m * MIN }, extra);
   GH = { login: 'voce', at: t0 - 2 * MIN, reviewsN: 2, mineN: 3, issuesN: 2, notifsN: 3,
-    reviews: [pr('api-pagamentos', 412, 'Retentativas com backoff no consumidor da fila', { author: 'ana-dev' }, 18), pr('site-redesign', 87, 'Novo cabeçalho com busca', { author: 'bruno', draft: false }, 95)],
+    reviews: [pr('api-pagamentos', 412, 'Retentativas com backoff no consumidor da fila', { author: 'ana-dev' }, 18), pr('site-redesign', 87, 'Novo cabeçalho com busca', { author: 'carla-front' }, 95)],
     mine: [pr('api-pagamentos', 409, 'Logs estruturados no checkout', { ci: 'success', review: 'approved' }, 40), pr('mobile-app', 233, 'Tela de extrato com filtros', { ci: 'failure', review: 'changes' }, 130), pr('site-redesign', 85, 'Rodapé novo', { ci: 'pending', draft: true }, 6)],
     issues: [{ repo: 'exemplo/api-pagamentos', number: 398, title: 'Timeout no webhook do banco às 18h', url: 'https://github.com/exemplo/api-pagamentos/issues/398', labels: ['bug', 'prioridade'], updated: t0 - 3 * H },
       { repo: 'exemplo/mobile-app', number: 221, title: 'Modo escuro no Android', url: 'https://github.com/exemplo/mobile-app/issues/221', labels: ['melhoria'], updated: t0 - 26 * H }],
