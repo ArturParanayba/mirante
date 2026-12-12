@@ -425,6 +425,7 @@ let WRES = [];
 
 
 /* ---------- tela do tablet (layout) ---------- */
+const MAX_PAGES = 30;
 let LE = null, LCAT = [], LTPL = [], LPAGE = 0, LDIRTY = false, LDRAG = null;
 const LW = [[0.8, 'estreita'], [1, 'normal'], [1.25, 'larga'], [1.5, 'mais larga']];
 const lcat = t => LCAT.find(c => c.type === t) || { name: t, sizes: ['m'], default: 'm' };
@@ -479,7 +480,7 @@ document.addEventListener('click', e => {
   if (d.lrm) { const [ci, wi] = d.lrm.split(':').map(Number); p.cols[ci].items.splice(wi, 1); return lrender(); }
   if (d.ltpl) { if (!confirm('Trocar a arrumação pelo modelo ' + LTPL[+d.ltpl].name + '?')) return; LE = JSON.parse(JSON.stringify(LTPL[+d.ltpl].layout)); LPAGE = 0; return lrender(); }
   if (d.ladp) {
-    if (LE.pages.length >= 8) return lfail('No máximo 8 páginas');
+    if (LE.pages.length >= MAX_PAGES) return lfail(`No máximo ${MAX_PAGES} páginas`);
     let id = d.ladp === 'cols' ? 'p' + (LE.pages.length + 1) : d.ladp; while (LE.pages.some(q => q.id === id)) id += 'x';
     LE.pages.splice(LPAGE + 1, 0, d.ladp === 'cols' ? { id, name: 'Página ' + (LE.pages.length + 1), kind: 'cols', cols: [{ w: 1, items: [] }, { w: 1, items: [] }] } : { id, name: d.ladp === 'deck' ? 'Deck' : 'Tarefas', kind: d.ladp });
     LPAGE++; return lrender();

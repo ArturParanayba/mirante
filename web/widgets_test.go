@@ -3,6 +3,7 @@ package web
 import (
 	"os"
 	"regexp"
+	"strconv"
 	"testing"
 
 	"github.com/ArturParanayba/mirante/internal/model"
@@ -30,5 +31,19 @@ func TestWidgetCatalog(t *testing.T) {
 	}
 	for k := range js {
 		t.Errorf("%s está no tablet e não no catálogo do servidor", k)
+	}
+}
+
+// TestMaxPages keeps the page limit of the tablet and of the setup page equal to the server's.
+func TestMaxPages(t *testing.T) {
+	for _, f := range []string{"app.js", "../internal/setup/ui/setup.js"} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := regexp.MustCompile(`MAX_PAGES = (\d+)`).FindSubmatch(b)
+		if m == nil || string(m[1]) != strconv.Itoa(model.MaxPages) {
+			t.Errorf("%s: MAX_PAGES diferente de %d", f, model.MaxPages)
+		}
 	}
 }

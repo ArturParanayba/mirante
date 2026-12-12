@@ -127,8 +127,10 @@ func jsonErr(w http.ResponseWriter, code int, msg string) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
 }
 
-func readIn(w http.ResponseWriter, r *http.Request, v any) bool {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(v); err != nil {
+func readIn(w http.ResponseWriter, r *http.Request, v any) bool { return readInMax(w, r, v, 256<<10) }
+
+func readInMax(w http.ResponseWriter, r *http.Request, v any, max int64) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, max)).Decode(v); err != nil {
 		jsonErr(w, 400, "pedido inválido")
 		return false
 	}
@@ -512,7 +514,7 @@ func (p *page) routes(m *http.ServeMux) {
 	})
 	m.HandleFunc("POST /api/layout", func(w http.ResponseWriter, r *http.Request) {
 		var l model.Layout
-		if !readIn(w, r, &l) {
+		if !readInMax(w, r, &l, 1<<20) {
 			return
 		}
 		do(w, r, "", func() error { return server.SaveLayout(&l) })

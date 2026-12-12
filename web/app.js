@@ -283,7 +283,7 @@ function openSheet(kind, arg) { cur = { kind, arg }; $('modal').classList.add('o
 function closeSheet() { cur = null; $('modal').classList.remove('open'); }
 function sheet() {
   if (!cur) return;
-  const el = $('sheet'), top = el.scrollTop, B = { event: evSheet, week: weekSheet, approval: apSheet, session: ssSheet, limit: limSheet, pc: pcSheet, tile: tileSheet, add: addSheet, meet: meetSheet, tcard: tcSheet, info: infoSheet, wx: wxSheet, svc: svSheet, svall: svAllSheet, set: setSheet, lpage: lpageSheet, wadd: waddSheet, tpl: tplSheet, wcfg: wcfgSheet, gh: ghSheet, stx: stxSheet }[cur.kind];
+  const el = $('sheet'), top = el.scrollTop, B = { event: evSheet, week: weekSheet, approval: apSheet, session: ssSheet, limit: limSheet, pc: pcSheet, tile: tileSheet, add: addSheet, meet: meetSheet, tcard: tcSheet, info: infoSheet, wx: wxSheet, svc: svSheet, svall: svAllSheet, set: setSheet, lpage: lpageSheet, wadd: waddSheet, tpl: tplSheet, wcfg: wcfgSheet, gh: ghSheet, stx: stxSheet, pglist: pgListSheet }[cur.kind];
   const out = B(cur.arg); if (!out) { closeSheet(); return; }
   el.innerHTML = `<button class="x" data-close aria-label="Fechar">×</button>` + out.html;
   out.after && out.after(); el.scrollTop = top;
@@ -1109,7 +1109,7 @@ const DEFAULT_LAYOUT = { version: 1, pages: [
     { w: 1.12, items: [wdef('approvals', 'm'), wdef('services', 'm'), wdef('sessions', 'l')] },
     { w: 1, items: [wdef('limits', 'm'), wdef('computers', 'l')] }] },
   { id: 'deck', name: 'Deck', kind: 'deck' }, { id: 'tarefas', name: 'Tarefas', kind: 'tarefas' }] };
-const LAYOUT_SLOT = 'mirante.layout.v1';
+const LAYOUT_SLOT = 'mirante.layout.v1', MAX_PAGES = 30, DOTS_MAX = 9;
 const clone = o => JSON.parse(JSON.stringify(o));
 let LAYOUT = (() => { try { const l = JSON.parse(localStorage.getItem(LAYOUT_SLOT) || 'null'); if (l && l.pages && l.pages.length) return l; } catch (e) {} return clone(DEFAULT_LAYOUT); })();
 let layoutKey = '', EDIT = null, PAGE_IDS = [];
@@ -1136,7 +1136,10 @@ function buildPages() {
   const L = EDIT || LAYOUT, keep = PAGE_IDS[pageIdx()];
   pagesEl.innerHTML = L.pages.map(pageHTML).join('');
   PAGE_IDS = L.pages.map(p => p.id);
-  $('dots').innerHTML = L.pages.map((p, i) => `<button data-go="${i}" aria-label="${esc(p.name)}"><i></i></button>`).join('');
+  $('dots').classList.toggle('many', L.pages.length > DOTS_MAX);
+  $('dots').innerHTML = L.pages.length > DOTS_MAX
+    ? `<button data-pgstep="-1" aria-label="Página anterior">‹</button><button class="pgname" data-pglist aria-label="Escolher a página"><b></b><small></small></button><button data-pgstep="1" aria-label="Próxima página">›</button>`
+    : L.pages.map((p, i) => `<button data-go="${i}" aria-label="${esc(p.name)}"><i></i></button>`).join('');
   const first = pagesEl.querySelector('.cpage');
   if (first) first.lastElementChild.insertAdjacentHTML('beforeend', `<div class="sample" id="sample"${DEMO ? '' : ' hidden'}>Dados de exemplo · toque em qualquer card para ver detalhes</div>`);
   if (!DEMO && ERRS.length) { $('sample').textContent = ERRS.join(' · '); $('sample').hidden = false; }
@@ -1144,8 +1147,14 @@ function buildPages() {
   render(); clock(); renderDeck(); deckMeet(); renderTrello(); icons();
   const k = Math.max(0, PAGE_IDS.indexOf(keep)); goPage(k, false); syncDots();
 }
+function pgListSheet() {
+  const L = EDIT || LAYOUT, cur = pageIdx(), kind = { cols: 'colunas', deck: 'deck de atalhos', tarefas: 'tarefas' };
+  return { html: `<div class="who">${L.pages.length} páginas</div><h3>Ir para a página</h3><div class="pglist">${L.pages.map((p, i) => `<button data-go="${i}" class="${i === cur ? 'act' : ''}"><span class="num">${i + 1}</span><b>${esc(p.name || 'Página')}</b><small>${p.kind === 'cols' ? ((n) => n === 1 ? '1 widget' : n + ' widgets')((p.cols || []).reduce((n, c) => n + c.items.length, 0)) : kind[p.kind]}</small></button>`).join('')}</div>` };
+}
 function goPage(i, smooth = true) { pagesEl.scrollTo({ left: i * pagesEl.clientWidth, behavior: smooth ? 'smooth' : 'auto' }); }
-function syncDots() { const i = pageIdx(); document.querySelectorAll('#dots button').forEach((b, k) => b.classList.toggle('act', k === i));
+function syncDots() { const i = pageIdx(), L = EDIT || LAYOUT;
+  if (L.pages.length > DOTS_MAX) { const n = $('dots').querySelector('.pgname'); if (n) { n.querySelector('b').textContent = (L.pages[i] || {}).name || ''; n.querySelector('small').textContent = `${i + 1} de ${L.pages.length}`; } }
+  else document.querySelectorAll('#dots button').forEach((b, k) => b.classList.toggle('act', k === i));
   const h = i ? '#' + PAGE_IDS[i] : ''; if (!EDIT && location.hash !== h) try { history.replaceState(null, '', h || location.pathname + location.search); } catch (e) {} }
 pagesEl.addEventListener('scroll', () => { clearTimeout(pagesEl._t); pagesEl._t = setTimeout(syncDots, 80); });
 window.addEventListener('hashchange', () => goPage(Math.max(0, PAGE_IDS.indexOf(location.hash.slice(1)))));
@@ -1205,7 +1214,7 @@ function editPage(op, arg) {
     EDIT.pages.splice(pi, 1); closeSheet(); buildPages(); return;
   }
   if (op === 'add') {
-    if (EDIT.pages.length >= 8) return toast('No máximo 8 páginas');
+    if (EDIT.pages.length >= MAX_PAGES) return toast(`No máximo ${MAX_PAGES} páginas`);
     const np = arg === 'cols' ? { id: newPageId(), name: 'Página ' + (EDIT.pages.length + 1), kind: 'cols', cols: [{ w: 1, items: [] }, { w: 1, items: [] }] }
       : { id: arg === 'deck' ? 'deck' : 'tarefas', name: arg === 'deck' ? 'Deck' : 'Tarefas', kind: arg };
     if (EDIT.pages.some(q => q.id === np.id)) np.id = newPageId();
@@ -1303,7 +1312,7 @@ document.addEventListener('contextmenu', e => { if (e.target.closest('.cpage .wg
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-stx],[data-pm],[data-nt],[data-ntclr],[data-mu],[data-gh],[data-ghopen],[data-focus],[data-set],[data-sv],#svc,[data-svopen],[data-test],[data-nightnow],#wx,[data-info],[data-dec],[data-close],[data-ss],[data-ap],[data-lim],[data-pc],[data-ev],[data-tile],[data-tab],[data-add],[data-del],[data-fire],[data-go],[data-meet],[data-tc],[data-mv],[data-tv],[data-tf],[data-otr],#agHead,#approval.ap');
+  const t = e.target.closest('[data-pgstep],[data-pglist],[data-stx],[data-pm],[data-nt],[data-ntclr],[data-mu],[data-gh],[data-ghopen],[data-focus],[data-set],[data-sv],#svc,[data-svopen],[data-test],[data-nightnow],#wx,[data-info],[data-dec],[data-close],[data-ss],[data-ap],[data-lim],[data-pc],[data-ev],[data-tile],[data-tab],[data-add],[data-del],[data-fire],[data-go],[data-meet],[data-tc],[data-mv],[data-tv],[data-tf],[data-otr],#agHead,#approval.ap');
   if (!t) { if (e.target.id === 'modal') closeSheet(); return; }
   if (t.dataset.dec !== undefined) { e.stopPropagation(); decide(t.dataset.dec === '1', +(t.dataset.i || 0)); return; }
   if (t.dataset.close !== undefined) return closeSheet();
@@ -1341,7 +1350,9 @@ document.addEventListener('click', e => {
   if (t.dataset.fire) { closeSheet(); return fire(t.dataset.fire); }
   if (t.dataset.del && !DEMO) { const b = CUSTOM.find(x => x.id === t.dataset.del); closeSheet(); if (b) send('DELETE', 'api/custom/' + encodeURIComponent(b.bid), null, 'Botão removido'); return; }
   if (t.dataset.del) { CUSTOM = CUSTOM.filter(x => x.id !== t.dataset.del); saveCustom(); closeSheet(); renderDeck(); return toast('Botão removido'); }
-  if (t.dataset.go) return goPage(+t.dataset.go);
+  if (t.dataset.go) { closeSheet(); return goPage(+t.dataset.go); }
+  if (t.dataset.pgstep) return goPage(Math.max(0, Math.min(PAGE_IDS.length - 1, pageIdx() + +t.dataset.pgstep)));
+  if (t.dataset.pglist !== undefined) return openSheet('pglist');
   if (t.dataset.meet) return meetAct(t.dataset.meet, t.dataset.e);
   if (t.dataset.tc) return openSheet('tcard', t.dataset.tc);
   if (t.dataset.mv) { const c = TCARDS.find(x => x.id === t.dataset.id); if (c) { if (!DEMO) send('POST', `api/cards/${encodeURIComponent(c.id)}/move`, { list: t.dataset.mv }, ''); c.list = t.dataset.mv; toast(`Cartão movido para ${c.list}`); renderTrello(); sheet(); } return; }

@@ -99,7 +99,7 @@ func widgetType(t string) *WidgetType {
 }
 
 const (
-	MaxPages   = 8
+	MaxPages   = 30
 	MaxCols    = 4
 	MaxItems   = 8
 	maxCfgKeys = 8

@@ -2,6 +2,7 @@ package model
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -65,5 +66,21 @@ func TestValueRepeats(t *testing.T) {
 	}
 	if ids := l.Pages[0].Cols[0].Items; ids[1].ID == ids[2].ID {
 		t.Error("ids repetidos")
+	}
+}
+
+func TestManyPages(t *testing.T) {
+	mk := func(n int) Layout {
+		l := DefaultLayout()
+		for len(l.Pages) < n {
+			l.Pages = append(l.Pages, Page{ID: fmt.Sprintf("x%d", len(l.Pages)), Name: "Extra", Kind: "cols", Cols: []Column{{W: 1, Items: []Widget{{Type: "notes"}}}}})
+		}
+		return l
+	}
+	if l := mk(MaxPages); l.Normalize() != nil {
+		t.Fatalf("%d páginas deveriam valer", MaxPages)
+	}
+	if l := mk(MaxPages + 1); l.Normalize() == nil {
+		t.Fatalf("%d páginas deveriam ser recusadas", MaxPages+1)
 	}
 }

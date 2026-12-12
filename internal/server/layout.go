@@ -88,7 +88,7 @@ func (s *srv) getLayout(w http.ResponseWriter, r *http.Request) {
 
 func (s *srv) putLayout(w http.ResponseWriter, r *http.Request) {
 	var l model.Layout
-	if !readJSON(w, r, 64<<10, &l) {
+	if !readJSON(w, r, 1<<20, &l) {
 		return
 	}
 	if err := SaveLayout(&l); err != nil {

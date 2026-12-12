@@ -85,7 +85,8 @@ digite o código (vale 10 minutos, uma vez). No terminal do servidor: `mirante p
 **Arrumar a tela.** Na tela **Tela do tablet**, arraste os widgets entre as colunas, escolha o tamanho (pequeno,
 médio ou grande), crie páginas e aplique um modelo pronto; depois de salvar, o tablet muda sozinho em alguns
 segundos. No próprio tablet: segure o dedo num card (ou Ajustes → Editar a tela) e use as setas, o tamanho e o ×.
-O widget de autorizações fica sempre na tela. A arrumação fica em `~/.local/state/mirante/layout.json` no servidor.
+Cabem até 30 páginas; com mais de 9, os pontinhos do rodapé viram o nome da página com setas, e um toque no
+nome abre a lista de todas. O widget de autorizações fica sempre na tela. A arrumação fica em `~/.local/state/mirante/layout.json` no servidor.
 
 Alguns widgets têm ajustes (o botão **⋯**): os do GitHub filtram por repositório (`dono/repo`, `dono/*`), e o
 **Valor** pede um nome.
