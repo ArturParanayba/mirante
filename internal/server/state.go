@@ -13,6 +13,7 @@ type Stored struct {
 	Custom    []Custom             `json:"custom"`
 	LimitHist map[string][]LimitPt `json:"limitHist"`
 	Values    map[string]Value     `json:"values"`
+	Notes     map[string]Note      `json:"notes"`
 }
 
 type Device struct {
@@ -50,6 +51,9 @@ func loadStored() *Stored {
 	}
 	if s.Values == nil {
 		s.Values = map[string]Value{}
+	}
+	if s.Notes == nil {
+		s.Notes = map[string]Note{}
 	}
 	return s
 }

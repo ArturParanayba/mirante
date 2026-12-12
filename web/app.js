@@ -283,7 +283,7 @@ function openSheet(kind, arg) { cur = { kind, arg }; $('modal').classList.add('o
 function closeSheet() { cur = null; $('modal').classList.remove('open'); }
 function sheet() {
   if (!cur) return;
-  const el = $('sheet'), top = el.scrollTop, B = { event: evSheet, week: weekSheet, approval: apSheet, session: ssSheet, limit: limSheet, pc: pcSheet, tile: tileSheet, add: addSheet, meet: meetSheet, tcard: tcSheet, info: infoSheet, wx: wxSheet, svc: svSheet, svall: svAllSheet, set: setSheet, lpage: lpageSheet, wadd: waddSheet, tpl: tplSheet, wcfg: wcfgSheet, gh: ghSheet }[cur.kind];
+  const el = $('sheet'), top = el.scrollTop, B = { event: evSheet, week: weekSheet, approval: apSheet, session: ssSheet, limit: limSheet, pc: pcSheet, tile: tileSheet, add: addSheet, meet: meetSheet, tcard: tcSheet, info: infoSheet, wx: wxSheet, svc: svSheet, svall: svAllSheet, set: setSheet, lpage: lpageSheet, wadd: waddSheet, tpl: tplSheet, wcfg: wcfgSheet, gh: ghSheet, stx: stxSheet }[cur.kind];
   const out = B(cur.arg); if (!out) { closeSheet(); return; }
   el.innerHTML = `<button class="x" data-close aria-label="Fechar">×</button>` + out.html;
   out.after && out.after(); el.scrollTop = top;
@@ -713,6 +713,141 @@ function values() {
   });
 }
 
+/* ---------- status pages, pomodoro, notes, music, world clocks ---------- */
+let EXT = [], NOTES = {}, MUSIC = null;
+const ST_T = { ok: ['var(--green)', 'no ar'], minor: ['var(--amber)', 'instável'], major: ['var(--red)', 'com problema'], maint: ['var(--blue)', 'manutenção'], off: ['var(--dim)', 'sem leitura'] };
+const IMPACT = { none: 'sem impacto', minor: 'pequeno', major: 'grande', critical: 'crítico', maintenance: 'manutenção' };
+const INC_ST = { investigating: 'investigando', identified: 'causa encontrada', monitoring: 'monitorando', resolved: 'resolvido', postmortem: 'análise publicada' };
+const firstOf = t => { for (const p of (EDIT || LAYOUT).pages) for (const c of p.cols || []) for (const w of c.items) if (w.type === t) return w; return null; };
+function extStatus() {
+  document.querySelectorAll('.wg[data-type=status]').forEach(wg => {
+    const ids = String(wcfg(wg.dataset.wid).providers || '').toLowerCase().split(/[\s,;]+/).filter(Boolean);
+    const list = ids.length ? ids.map(id => EXT.find(x => x.id === id)).filter(Boolean) : EXT.filter(x => ['anthropic', 'openai', 'github'].includes(x.id));
+    const bad = list.filter(x => x.state === 'minor' || x.state === 'major').length;
+    wg.querySelector('.stsum').textContent = !list.length ? '' : bad ? `${bad} com problema` : 'tudo no ar';
+    wg.querySelector('.stl').innerHTML = list.length ? list.map(x => `<button class="sx tap" data-stx="${esc(x.id)}"><i class="dot" style="background:${ST_T[x.state][0]}"></i><b>${esc(x.name)}</b><span style="color:${x.state === 'ok' ? 'var(--mute)' : ST_T[x.state][0]}">${x.incidents.length ? esc(x.incidents[0].name) : ST_T[x.state][1]}</span></button>`).join('')
+      : `<div class="empty">${DEMO ? '' : 'Lendo as páginas de status…'}</div>`;
+  });
+}
+function stxSheet(id) {
+  const x = EXT.find(e => e.id === id); if (!x) return null;
+  return { html: `<div class="who"><i class="dot" style="background:${ST_T[x.state][0]}"></i>Página de status · ${esc(x.url.replace(/^https?:\/\//, ''))}</div><h3>${esc(x.name)}</h3>
+    <p class="lead" style="color:${ST_T[x.state][0]}">${cap(ST_T[x.state][1])} · ${esc(x.desc)}</p>
+    ${x.incidents.map(i => `<div class="box"><b>${esc(i.name)}</b><dl class="kv"><dt>Situação</dt><dd>${esc(cap(INC_ST[i.status] || i.status))}</dd><dt>Impacto</dt><dd>${esc(cap(IMPACT[i.impact] || i.impact))}</dd><dt>Atualizado</dt><dd>há ${dur(Math.max(MIN, Date.now() - i.updated))}</dd></dl></div>`).join('')}
+    ${x.comps.length ? `<h5>PARTES AFETADAS</h5><p>${x.comps.map(esc).join(' · ')}</p>` : ''}
+    <p class="note">Lido pelo servidor a cada 3 minutos${Date.now() - x.at < MIN ? '; última leitura agora' : ', há ' + ago(Date.now() - x.at)}.</p>` };
+}
+
+const POMO_SLOT = 'mirante.pomo.v1';
+let POMO = (() => { try { return JSON.parse(localStorage.getItem(POMO_SLOT)) || null; } catch (e) { return null; } })() || { mode: 'idle', end: 0, left: 0, n: 0, day: '' };
+const pomoMin = k => { const w = firstOf('pomodoro'), v = +((w && w.cfg) || {})[k]; return v >= 1 && v <= 180 ? v : k === 'focus' ? 25 : 5; };
+const pomoSave = () => { try { localStorage.setItem(POMO_SLOT, JSON.stringify(POMO)); } catch (e) {} };
+const mmss = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return pad(Math.floor(t / 60)) + ':' + pad(t % 60); };
+function pomoAct(a) {
+  const now = Date.now(), today = new Date().toDateString();
+  if (POMO.day !== today) { POMO.day = today; POMO.n = 0; }
+  if (a === 'start') Object.assign(POMO, { mode: 'focus', end: now + pomoMin('focus') * MIN, left: 0 });
+  if (a === 'pause') { POMO.left = POMO.end - now; POMO.end = 0; }
+  if (a === 'resume') { POMO.end = now + POMO.left; POMO.left = 0; }
+  if (a === 'reset') Object.assign(POMO, { mode: 'idle', end: 0, left: 0 });
+  if (a === 'skip') { POMO.end = now; pomoTick(); return; }
+  pomoSave(); pomo();
+}
+function pomoTick() {
+  if (POMO.mode === 'idle' || !POMO.end || Date.now() < POMO.end) return pomo();
+  if (POMO.mode === 'focus') { POMO.n++; Object.assign(POMO, { mode: 'pause', end: Date.now() + pomoMin('pause') * MIN }); if (PREF.sndMeet) play('meet'); flash('rgba(45,212,191,.8)'); wakeUp(); toast(`Fim do foco. Pausa de ${pomoMin('pause')} min`); }
+  else { Object.assign(POMO, { mode: 'idle', end: 0 }); if (PREF.sndDone) play('done'); flash('rgba(96,165,250,.8)'); toast('Fim da pausa'); }
+  pomoSave(); pomo();
+}
+function pomo() {
+  document.querySelectorAll('.wg[data-type=pomodoro] .pomo').forEach(b => {
+    const run = POMO.mode !== 'idle', paused = run && !POMO.end, total = (POMO.mode === 'pause' ? pomoMin('pause') : pomoMin('focus')) * MIN;
+    const left = !run ? total : paused ? POMO.left : POMO.end - Date.now();
+    b.querySelector('.pmt').textContent = mmss(left);
+    b.querySelector('.pmh').firstChild.textContent = POMO.mode === 'pause' ? 'PAUSA' : run ? 'FOCO' : 'POMODORO';
+    b.classList.toggle('pz', POMO.mode === 'pause'); b.classList.toggle('pmon', run && !paused);
+    b.querySelector('.pmr').textContent = POMO.n && POMO.day === new Date().toDateString() ? `${POMO.n} hoje` : '';
+    b.querySelector('.pmbar i').style.width = (run ? Math.min(100, Math.max(0, (1 - left / total) * 100)) : 0) + '%';
+    const btn = (a, t, cls = 'ghost') => `<button class="btn ${cls}" data-pm="${a}">${t}</button>`;
+    const html = !run ? btn('start', 'Começar foco', 'allow') : paused ? btn('resume', 'Continuar', 'allow') + btn('reset', 'Zerar') : btn('pause', 'Pausar') + btn('skip', POMO.mode === 'focus' ? 'Pular' : 'Pular pausa');
+    const pb = b.querySelector('.pmb'); if (pb.dataset.k !== html) { pb.dataset.k = html; pb.innerHTML = html; }
+  });
+}
+
+function notes() {
+  document.querySelectorAll('.wg[data-type=notes]').forEach(wg => {
+    const id = wg.dataset.wid, cfg = wcfg(id), items = (NOTES[id] || {}).items || [], l = wg.querySelector('.ntl');
+    wg.querySelector('.ntt').textContent = (cfg.title || 'Notas').toUpperCase();
+    const k = JSON.stringify(items); if (l.dataset.k === k) return; l.dataset.k = k;
+    l.innerHTML = items.length ? items.map((it, i) => `<button class="nt${it.done ? ' done' : ''}" data-nt="${esc(id)}|${i}"><i class="ck"></i><span>${esc(it.t)}</span></button>`).join('') : '<div class="empty">Nada por aqui. Escreva abaixo e toque em OK.</div>';
+    wg.querySelector('.ntclr').hidden = !items.some(it => it.done);
+  });
+}
+function saveNote(id, items) {
+  NOTES[id] = { items, at: Date.now() }; notes();
+  if (!DEMO) api('PUT', 'api/notes/' + encodeURIComponent(id), { items }).catch(e => toast(e.message));
+}
+document.addEventListener('submit', e => {
+  const f = e.target.closest('.ntf'); if (!f) return; e.preventDefault();
+  const id = f.closest('.wg').dataset.wid, inp = f.querySelector('.nti'), t = inp.value.trim(); if (!t) return;
+  const items = ((NOTES[id] || {}).items || []).slice(); if (items.length >= 60) return toast('No máximo 60 itens');
+  items.push({ t }); inp.value = ''; saveNote(id, items);
+});
+
+const SVG_MU = {
+  prev: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>',
+  next: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>',
+  play: '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>'
+};
+const mpos = () => !MUSIC ? 0 : Math.min(MUSIC.dur || 0, MUSIC.pos + (MUSIC.state === 'playing' ? (Date.now() - MUSIC.at) / 1000 : 0));
+const msec = s => Math.floor(s / 60) + ':' + pad(Math.floor(s % 60));
+function music() {
+  document.querySelectorAll('.wg[data-type=music] .msb').forEach(b => {
+    const k = MUSIC ? [MUSIC.track, MUSIC.artist, MUSIC.state, MUSIC.art, MUSIC.dur].join('|') : '';
+    if (b.dataset.k !== k || !b.firstChild) {
+      b.dataset.k = k;
+      b.innerHTML = !MUSIC ? `<div class="hd" style="color:#4ade80">MÚSICA</div><div class="empty">Nada tocando no Spotify nem no Música.${DEMO ? '' : ' Para ver aqui, ligue Música em mirante setup → Coletor, no Mac.'}</div>`
+        : `<div class="mrow">${MUSIC.art ? `<img class="mart" src="${esc(MUSIC.art)}" alt="">` : '<div class="mart ph">♪</div>'}<div class="minfo"><b>${esc(MUSIC.track)}</b><span>${esc(MUSIC.artist)}</span><small>${esc(MUSIC.app)}${MUSIC.pc ? ' · ' + esc(MUSIC.pc) : ''}</small></div></div>
+          <div class="mprog"><i></i></div><div class="mtimes"><span class="mpos">0:00</span><span>${msec(MUSIC.dur || 0)}</span></div>
+          <div class="mctl"><button data-mu="prev" aria-label="Anterior">${SVG_MU.prev}</button><button data-mu="playpause" class="pp" aria-label="${MUSIC.state === 'playing' ? 'Pausar' : 'Tocar'}">${MUSIC.state === 'playing' ? SVG_MU.pause : SVG_MU.play}</button><button data-mu="next" aria-label="Próxima">${SVG_MU.next}</button></div>`;
+    }
+    const p = b.querySelector('.mprog i'); if (p) { p.style.width = (MUSIC.dur ? mpos() / MUSIC.dur * 100 : 0) + '%'; b.querySelector('.mpos').textContent = msec(mpos()); }
+  });
+}
+
+function parseZones(txt) {
+  return String(txt || '').split(',').map(x => x.trim()).filter(Boolean).slice(0, 8).map(x => {
+    const i = x.indexOf('='), tz = (i >= 0 ? x.slice(i + 1) : x).trim(), name = i >= 0 ? x.slice(0, i).trim() : tz.split('/').pop().replace(/_/g, ' ');
+    let ok = true; try { new Intl.DateTimeFormat('pt-BR', { timeZone: tz }); } catch (e) { ok = false; }
+    return { name, tz, ok };
+  });
+}
+function zoneOffset(tz, d) {                                   // minutes ahead of this tablet
+  const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(d).forEach(x => { p[x.type] = +x.value; });
+  return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes())) / MIN);
+}
+function zones() {
+  const d = new Date();
+  document.querySelectorAll('.wg[data-type=zones] .znl').forEach(l => {
+    const zs = parseZones(wcfg(l.closest('.wg').dataset.wid).zones);
+    const html = zs.length ? zs.map(z => {
+      if (!z.ok) return `<div class="zr"><span>${esc(z.name)}<small>fuso desconhecido</small></span><b>—</b></div>`;
+      const off = zoneOffset(z.tz, d), t = new Date(+d + off * MIN), dd = t.getDate() !== d.getDate() ? (+t > +d ? ' · amanhã' : ' · ontem') : '';
+      const h = off === 0 ? 'mesma hora' : (off > 0 ? '+' : '−') + br(String(Math.abs(off) / 60).replace(/(\.\d\d)\d+/, '$1')) + ' h';
+      return `<div class="zr"><span>${esc(z.name)}<small>${h}${dd}</small></span><b class="num">${hm(t)}</b></div>`;
+    }).join('') : '<div class="empty">Ajuste as cidades: segure o dedo no card.</div>';
+    if (l.dataset.k !== html) { l.dataset.k = html; l.innerHTML = html; }
+  });
+}
+if (DEMO) {
+  EXT = [{ id: 'anthropic', name: 'Anthropic', url: 'https://status.claude.com', state: 'ok', desc: 'All Systems Operational', incidents: [], comps: [], at: t0 - MIN },
+    { id: 'openai', name: 'OpenAI', url: 'https://status.openai.com', state: 'minor', desc: 'Partially Degraded Service', incidents: [{ name: 'Lentidão na API de respostas', impact: 'minor', status: 'monitoring', updated: t0 - 22 * MIN }], comps: ['Responses API'], at: t0 - MIN },
+    { id: 'github', name: 'GitHub', url: 'https://www.githubstatus.com', state: 'ok', desc: 'All Systems Operational', incidents: [], comps: [], at: t0 - MIN }];
+  MUSIC = { app: 'Spotify', pc: 'Mac mini', state: 'playing', track: 'Faixa de exemplo', artist: 'Banda de exemplo', album: 'Álbum', art: '', pos: 74, dur: 214, at: t0 };
+  NOTES = { 'w-notes': { items: [{ t: 'Revisar o PR do checkout' }, { t: 'Responder o e-mail do cliente', done: true }, { t: 'Subir a versão 2.4' }], at: t0 } };
+}
+
 /* ---------- services: Docker, CI and the sites the server checks ---------- */
 let SERVICES = [];
 const SVC = { fail: ['var(--red)', 'com problema'], warn: ['var(--amber)', 'instável'], run: ['var(--blue)', 'rodando'], ok: ['var(--green)', 'ok'], off: ['var(--dim)', 'parado'] };
@@ -821,7 +956,7 @@ function flash(color) {
 }
 let primed = false, doneAt = 0;
 const seenAp = new Map(), prevSt = new Map(), prevSvc = new Map(), meetWarned = new Set();
-const seenQ = new Set(), seenRev = new Set(); let ghPrimed = false;
+const seenQ = new Set(), seenRev = new Set(), prevExt = new Map(); let ghPrimed = false;
 function notify() {                                            // compares the new snapshot with the last one
   const now = Date.now();
   APPROVALS.forEach(a => { if (!seenAp.has(a.id)) { seenAp.set(a.id, { at: now, again: false }); if (primed) { if (PREF.snd) play('ap'); flash(); wakeUp(); } } });
@@ -836,6 +971,7 @@ function notify() {                                            // compares the n
     if (primed && p && p !== 'fail' && s.state === 'fail') { if (PREF.sndSvc) play('down'); toast(`${svName(s)} com problema: ${s.detail}`); }
     prevSvc.set(s.key, s.state);
   });
+  EXT.forEach(x => { const p = prevExt.get(x.id); if (primed && p === 'ok' && (x.state === 'minor' || x.state === 'major')) { if (PREF.sndSvc) play('down'); toast(`${x.name}: ${x.incidents.length ? x.incidents[0].name : ST_T[x.state][1]}`); } prevExt.set(x.id, x.state); });
   if (GH && GH.login) {
     const onScreen = LAYOUT.pages.some(p => (p.cols || []).some(c => c.items.some(w => w.type === 'gh-reviews')));
     GH.reviews.forEach(it => { if (!seenRev.has(it.url)) { seenRev.add(it.url); if (ghPrimed && onScreen) { if (PREF.sndGh) play('gh'); toast(`PR para revisar: ${it.repo.split('/')[1]} #${it.number} · ${it.title}`); } } });
@@ -910,7 +1046,7 @@ function setSheet() {
       ${ck('snd', 'Pedido de autorização', 'toca, pisca a tela e repete depois de 2 minutos')}
       ${ck('sndDone', 'Sessão terminou', 'quando uma sessão de IA para e é a sua vez')}
       ${ck('sndMeet', 'Reunião começando', '2 minutos antes de cada compromisso')}
-      ${ck('sndSvc', 'Serviço com problema', 'quando um site, o CI ou um container cai')}
+      ${ck('sndSvc', 'Serviço com problema', 'quando um site, o CI, um container ou um serviço externo (Status externo) cai')}
       ${ck('sndGh', 'PR para revisar', 'quando pedem a sua revisão no GitHub (com o widget na tela)')}
       <div class="foot" style="margin:6px 0 0"><small>O tablet só toca som depois de um toque na tela, e não toca com o Mirante fechado ou a tela bloqueada.</small><button class="btn ghost" data-test>Testar som</button></div></div>
     <h5>MODO NOITE</h5><div class="box prefs">
@@ -947,13 +1083,24 @@ const WIDGETS = {
   'gh-issues': { name: 'GitHub · issues', sizes: ['s', 'm', 'l'], def: 'm', fields: [REPOS_F], html: () => ghHTML('issues') },
   'gh-notifs': { name: 'GitHub · notificações', sizes: ['s', 'm', 'l'], def: 'm', fields: [REPOS_F], html: () => ghHTML('notifs') },
   value: { name: 'Valor (webhook)', sizes: ['s', 'm'], def: 's', multi: true, fields: [{ key: 'key', label: 'Nome do valor', ph: 'vendas', req: true }, { key: 'label', label: 'Título (opcional)', ph: 'Vendas hoje' }, { key: 'unit', label: 'Unidade (opcional)', ph: 'R$, %, ms' }],
-    html: () => `<div class="card val"><div class="hd vl"></div><div class="vrow"><b class="vv num">—</b><span class="vu"></span></div><div class="vsp"></div><small class="va"></small></div>` }
+    html: () => `<div class="card val"><div class="hd vl"></div><div class="vrow"><b class="vv num">—</b><span class="vu"></span></div><div class="vsp"></div><small class="va"></small></div>` },
+  status: { name: 'Status externo', sizes: ['s', 'm'], def: 'm', fields: [{ key: 'providers', label: 'Serviços (vazio: Anthropic, OpenAI e GitHub)', ph: 'anthropic, openai, github, cloudflare, vercel, supabase, npm' }],
+    html: () => `<div class="card stx"><div class="hd" style="color:var(--teal)">STATUS EXTERNO<small class="stsum"></small></div><div class="stl"></div></div>` },
+  pomodoro: { name: 'Pomodoro', sizes: ['s', 'm'], def: 'm', fields: [{ key: 'focus', label: 'Minutos de foco', ph: '25' }, { key: 'pause', label: 'Minutos de pausa', ph: '5' }],
+    html: () => `<div class="card pomo"><div class="hd pmh">POMODORO<small class="pmr"></small></div><div class="pmt num">25:00</div><div class="pmbar"><i></i></div><div class="pmb"></div></div>` },
+  notes: { name: 'Notas', sizes: ['s', 'm', 'l'], def: 'm', multi: true, fields: [{ key: 'title', label: 'Título (opcional)', ph: 'Hoje' }],
+    html: () => `<div class="card grow nts"><div class="hd ntt"></div><div class="list ntl"></div><form class="ntf"><input class="nti" maxlength="200" placeholder="Adicionar…" enterkeyhint="done" autocomplete="off"><button type="button" class="ntclr" data-ntclr>Limpar feitos</button></form></div>` },
+  music: { name: 'Música tocando', sizes: ['s', 'm'], def: 'm', html: () => `<div class="card mus"><div class="msb"></div></div>` },
+  zones: { name: 'Relógios do mundo', sizes: ['s', 'm'], def: 's', multi: true, fields: [{ key: 'zones', label: 'Cidades (Nome=fuso, separadas por vírgula)', ph: 'Lisboa=Europe/Lisbon, Nova York=America/New_York', req: true }],
+    html: () => `<div class="card zn"><div class="hd" style="color:var(--blue)">RELÓGIOS</div><div class="znl"></div></div>` }
 };
 const WDESC = { clock: 'Hora, data, clima e o resumo do que precisa de você', meeting: 'A reunião que está acontecendo ou a próxima, com os controles', agenda: 'Compromissos de hoje e dos próximos dias',
   approvals: 'Os pedidos de Permitir / Negar; sempre presente', services: 'Sites vigiados, containers e CI, em bolinhas', sessions: 'O que está trabalhando, o que terminou e o que espera você',
   limits: 'Janelas de 5 horas e semanal, com a projeção', computers: 'CPU, memória, discos e rede de cada computador',
   'gh-reviews': 'PRs esperando a sua revisão, com aviso quando chega um', 'gh-prs': 'Seus PRs abertos, com o CI e as revisões',
-  'gh-issues': 'Issues atribuídas a você', 'gh-notifs': 'Notificações não lidas do GitHub', value: 'Um número ou texto que você manda com mirante push NOME VALOR' };
+  'gh-issues': 'Issues atribuídas a você', 'gh-notifs': 'Notificações não lidas do GitHub', value: 'Um número ou texto que você manda com mirante push NOME VALOR',
+  status: 'Se Anthropic, OpenAI, GitHub e outros estão no ar, pelas páginas de status deles', pomodoro: 'Foco e pausa com aviso sonoro; o tempo fica no tablet',
+  notes: 'Uma lista de coisas para fazer, guardada no servidor', music: 'O que toca no Spotify ou no Música do Mac, com os controles', zones: 'A hora em outras cidades' };
 const SIZE_NAME = { s: 'P', m: 'M', l: 'G' };
 const wdef = (t, size) => ({ id: 'w-' + t, type: t, size });
 const DEFAULT_LAYOUT = { version: 1, pages: [
@@ -971,7 +1118,7 @@ const pageIdx = () => Math.round(pagesEl.scrollLeft / Math.max(1, pagesEl.client
 
 function widgetHTML(w) {
   const W = WIDGETS[w.type]; if (!W) return '';
-  const nm = w.type === 'value' && w.cfg && w.cfg.key ? 'Valor · ' + (w.cfg.label || w.cfg.key) : W.name;
+  const tag = w.cfg && (w.cfg.label || w.cfg.title || w.cfg.key), nm = W.multi && tag ? (w.type === 'value' ? 'Valor' : W.name) + ' · ' + tag : W.name;
   const edit = EDIT ? `<div class="wedit"><b>${esc(nm)}</b><button data-we="up" data-w="${esc(w.id)}" aria-label="Subir">↑</button><button data-we="down" data-w="${esc(w.id)}" aria-label="Descer">↓</button><button data-we="left" data-w="${esc(w.id)}" aria-label="Coluna da esquerda">←</button><button data-we="right" data-w="${esc(w.id)}" aria-label="Coluna da direita">→</button>${W.sizes.length > 1 ? `<button data-we="size" data-w="${esc(w.id)}" aria-label="Tamanho">${SIZE_NAME[w.size] || 'M'}</button>` : ''}${W.fields ? `<button data-we="cfg" data-w="${esc(w.id)}" aria-label="Ajustes do widget">⋯</button>` : ''}${W.fixed ? '' : `<button class="rm" data-we="rm" data-w="${esc(w.id)}" aria-label="Remover">×</button>`}</div>` : '';
   return `<div class="wg w-${esc(w.size || W.def)}" data-wid="${esc(w.id)}" data-type="${esc(w.type)}">${edit}${W.html(w)}</div>`;
 }
@@ -1083,7 +1230,7 @@ function waddSheet(pc) {
   if (!EDIT) return null;
   const off = t => !WIDGETS[t].multi && placed(t);
   const opts = Object.entries(WIDGETS).map(([t, W]) => `<button data-addw="${t}" data-pc="${esc(pc)}"${off(t) ? ' disabled' : ''}><b>${esc(W.name)}</b><small>${off(t) ? 'Já está na tela' : esc(WDESC[t] || '')}</small></button>`).join('');
-  return { html: `<div class="who">Editando a tela</div><h3>Adicionar widget</h3><p class="lead">O widget Valor pode aparecer várias vezes; os outros, uma vez cada.</p><div class="lopts">${opts}</div>` };
+  return { html: `<div class="who">Editando a tela</div><h3>Adicionar widget</h3><p class="lead">Valor, Notas e Relógios do mundo podem aparecer várias vezes; os outros, uma vez cada.</p><div class="lopts">${opts}</div>` };
 }
 function wcfgSheet(id) {
   if (!EDIT) return null;
@@ -1092,6 +1239,8 @@ function wcfgSheet(id) {
   return { html: `<div class="who">Editando a tela</div><h3>${esc(W.name)}</h3><p class="lead">${esc(WDESC[it.type] || '')}</p>
     ${W.fields.map(x => `<label class="fl">${esc(x.label)}<input id="wf-${x.key}" maxlength="200" value="${esc(c[x.key] || '')}" placeholder="${esc(x.ph || '')}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>`).join('')}
     ${it.type === 'value' ? '<p class="note">No computador: <code>mirante push NOME 42</code>. Números ganham um gráfico pequeno; textos aparecem como estão.</p>' : ''}
+    ${it.type === 'zones' ? '<p class="note">O fuso é o nome IANA, como <code>Europe/Lisbon</code>, <code>America/New_York</code> ou <code>Asia/Tokyo</code>.</p>' : ''}
+    ${it.type === 'status' ? '<p class="note">Disponíveis: anthropic, openai, github, cloudflare, vercel, supabase, npm.</p>' : ''}
     ${it.type.startsWith('gh-') ? '<p class="note">Vazio mostra todos os repositórios. Separe com vírgula; <code>dono/*</code> pega todos de um dono.</p>' : ''}
     <div class="lrow"><button class="btn allow" data-wcfgok="${esc(id)}">Aplicar</button></div>` };
 }
@@ -1131,6 +1280,8 @@ document.addEventListener('click', e => {
     for (const x of WIDGETS[it.type].fields) { const v = $('wf-' + x.key).value.trim(); if (v) cfg[x.key] = v; else if (x.req) return toast('Preencha: ' + x.label.toLowerCase()); }
     if (cfg.key) cfg.key = cfg.key.toLowerCase();
     if (cfg.key && !/^[a-z0-9][a-z0-9_.-]{0,39}$/.test(cfg.key)) return toast('Nome do valor: letras minúsculas, números, ponto, hífen ou sublinhado');
+    if (cfg.zones) { const bad = parseZones(cfg.zones).filter(z => !z.ok).map(z => z.tz); if (bad.length) return toast('Fuso desconhecido: ' + bad.join(', ')); }
+    for (const k of ['focus', 'pause']) if (cfg[k] && !(+cfg[k] >= 1 && +cfg[k] <= 180)) return toast('Minutos: de 1 a 180');
     if (Object.keys(cfg).length) it.cfg = cfg; else delete it.cfg;
     closeSheet(); buildPages(); return;
   }
@@ -1152,7 +1303,7 @@ document.addEventListener('contextmenu', e => { if (e.target.closest('.cpage .wg
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-gh],[data-ghopen],[data-focus],[data-set],[data-sv],#svc,[data-svopen],[data-test],[data-nightnow],#wx,[data-info],[data-dec],[data-close],[data-ss],[data-ap],[data-lim],[data-pc],[data-ev],[data-tile],[data-tab],[data-add],[data-del],[data-fire],[data-go],[data-meet],[data-tc],[data-mv],[data-tv],[data-tf],[data-otr],#agHead,#approval.ap');
+  const t = e.target.closest('[data-stx],[data-pm],[data-nt],[data-ntclr],[data-mu],[data-gh],[data-ghopen],[data-focus],[data-set],[data-sv],#svc,[data-svopen],[data-test],[data-nightnow],#wx,[data-info],[data-dec],[data-close],[data-ss],[data-ap],[data-lim],[data-pc],[data-ev],[data-tile],[data-tab],[data-add],[data-del],[data-fire],[data-go],[data-meet],[data-tc],[data-mv],[data-tv],[data-tf],[data-otr],#agHead,#approval.ap');
   if (!t) { if (e.target.id === 'modal') closeSheet(); return; }
   if (t.dataset.dec !== undefined) { e.stopPropagation(); decide(t.dataset.dec === '1', +(t.dataset.i || 0)); return; }
   if (t.dataset.close !== undefined) return closeSheet();
@@ -1160,6 +1311,15 @@ document.addEventListener('click', e => {
   if (t.dataset.set !== undefined) return openSheet('set');
   if (t.dataset.sv) return openSheet('svc', t.dataset.sv);
   if (t.dataset.gh) return openSheet('gh', t.dataset.gh);
+  if (t.dataset.stx) return openSheet('stx', t.dataset.stx);
+  if (t.dataset.pm) return pomoAct(t.dataset.pm);
+  if (t.dataset.nt) { const [id, i] = t.dataset.nt.split('|'), items = ((NOTES[id] || {}).items || []).map(x => Object.assign({}, x)); if (items[+i]) { items[+i].done = !items[+i].done; saveNote(id, items); } return; }
+  if (t.dataset.ntclr !== undefined) { const id = t.closest('.wg').dataset.wid; saveNote(id, ((NOTES[id] || {}).items || []).filter(x => !x.done)); return; }
+  if (t.dataset.mu) {
+    if (!MUSIC) return;
+    if (t.dataset.mu === 'playpause') { MUSIC.pos = mpos(); MUSIC.at = Date.now(); MUSIC.state = MUSIC.state === 'playing' ? 'paused' : 'playing'; music(); }
+    return DEMO ? toast(t.dataset.mu === 'playpause' ? 'Tocar / pausar' : t.dataset.mu === 'next' ? 'Próxima faixa' : 'Faixa anterior') : send('POST', 'api/music/' + t.dataset.mu, {}, '');
+  }
   if (t.dataset.ghopen) return DEMO ? toast('Abrindo no Chrome do Mac mini') : send('POST', 'api/github/open', { url: t.dataset.ghopen }, 'Abrindo no computador');
   if (t.dataset.svopen) return DEMO ? toast('Abrindo a execução do CI no Mac mini') : send('POST', 'api/services/open', { key: t.dataset.svopen }, 'Abrindo no computador');
   if (t.dataset.test !== undefined) {
@@ -1204,7 +1364,7 @@ document.addEventListener('keydown', e => {
 });
 let tt;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2600); }
-function render() { status(); agenda(); approval(); services(); sessions(); limits(); pcs(); weather(); github(); values(); if (!cur || cur.kind !== 'add') sheet(); }
+function render() { status(); agenda(); approval(); services(); sessions(); limits(); pcs(); weather(); github(); values(); extStatus(); notes(); music(); zones(); pomo(); if (!cur || cur.kind !== 'add') sheet(); }
 
 /* ---------- server connection ---------- */
 async function api(method, path, body) {
@@ -1269,6 +1429,9 @@ function apply(s) {
   WX = s.weather || null;
   GH = s.github ? Object.assign({}, s.github, { at: T(s.github.at) }) : null;
   VALS = {}; Object.entries(s.values || {}).forEach(([k, v]) => { VALS[k] = Object.assign({}, v, { at: T(v.at) }); });
+  EXT = (s.status || []).map(x => Object.assign({}, x, { at: T(x.at), incidents: (x.incidents || []).map(i => Object.assign({}, i, { updated: T(i.updated) })), comps: x.comps || [] }));
+  NOTES = s.notes || {};
+  MUSIC = s.music ? Object.assign({}, s.music, { at: T(s.music.at) }) : null;
   SERVICES = (s.services || []).map(x => Object.assign({}, x, { at: T(x.at), since: x.since ? T(x.since) : 0 }));
   ERRS = s.errors || [];
   const net = ERRS.length && ERRS.every(e => /sem conexão/.test(e));
@@ -1329,7 +1492,7 @@ document.addEventListener('pointerdown', keepAwake, { passive: true });   // som
 keepAwake();
 buildPages();
 { const k = PAGE_IDS.indexOf(location.hash.slice(1)); if (k > 0) goPage(k, false); } syncDots();
-setInterval(() => { clock(); remind(); nightTick(); }, 1000);
+setInterval(() => { clock(); remind(); nightTick(); pomoTick(); zones(); music(); }, 1000);
 setInterval(() => {                                           // approval countdowns
   if (!APPROVALS.length) return;
   APPROVALS.forEach(a => { a.left = a.exp ? Math.max(0, Math.round((a.exp - Date.now()) / 1000)) : a.left - 1; });

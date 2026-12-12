@@ -11,7 +11,8 @@ Por isso, o desenho parte de cinco regras:
 2. **O painel nunca manda um comando livre.** O tablet envia só o identificador de um botão. O que cada botão
    executa fica no arquivo de configuração do computador. Pelo tablet só é possível criar botões que abrem um app,
    um site ou mandam um atalho de teclado, e arrumar a tela: o layout só diz qual widget fica onde, e o servidor
-   recusa qualquer tipo de widget que não conheça.
+   recusa qualquer tipo de widget ou ajuste que não conheça. Os controles de música só tocam, pausam e trocam de
+   faixa; "abrir no computador" só abre endereços que o próprio servidor recebeu do GitHub.
 3. **A configuração só se faz no próprio computador.** A página `mirante setup` escuta só em `127.0.0.1`, numa porta
    aleatória, exige a chave de uso único do link, recusa outros endereços (`Host`) e outras origens, e fecha depois
    de 30 minutos sem uso. Ela também não cria botões de comando, e mostra a mudança exata antes de gravar ganchos
@@ -22,7 +23,8 @@ Por isso, o desenho parte de cinco regras:
    `~/.config/mirante/`, com permissão `0600`. O repositório tem só exemplos (`*.example`).
 
 O Mirante não envia telemetria. As únicas chamadas para fora são as que você configurar
-(API do Trello, endereço iCal da agenda, API de uso do Claude, clima do Open-Meteo, sites vigiados).
+(API do Trello, endereço iCal da agenda, API de uso do Claude, clima do Open-Meteo, sites vigiados, páginas de
+status públicas do widget Status externo, sempre de uma lista fixa, e o GitHub pelo `gh`, só leitura).
 
 ## Como relatar uma vulnerabilidade
 

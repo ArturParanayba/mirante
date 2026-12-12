@@ -95,6 +95,17 @@ mirante push vendas ""            # apaga
 Sem o `mirante`, dá para usar o `curl` com o token do coletor (o de `agent.json`):
 `curl -H "Authorization: Bearer TOKEN" -d '{"key":"vendas","value":"1284"}' https://servidor/agent/v1/values`.
 
+**Outros widgets.**
+- **Status externo:** lê pelo servidor, a cada 3 minutos, as páginas de status públicas de Anthropic, OpenAI e
+  GitHub (no ajuste dá para escolher também cloudflare, vercel, supabase e npm). Toca o aviso de serviço com
+  problema quando algum sai do ar.
+- **Pomodoro:** foco e pausa (25 e 5 minutos, ajustáveis), com som no fim. O tempo fica no próprio tablet.
+- **Notas:** uma lista de coisas para fazer, guardada no servidor; toque num item para marcar como feito.
+- **Música tocando:** na tela **Coletor** do Mac, marque **Música tocando**. Mostra o que toca no Spotify ou no
+  Música, com tocar/pausar e próxima. Na primeira vez o Mac pede permissão de Automação para o Mirante.
+- **Relógios do mundo:** no ajuste, as cidades no formato `Nome=fuso`, como
+  `Lisboa=Europe/Lisbon, Nova York=America/New_York`.
+
 ## 5. Ferramentas de IA
 
 Na tela **Ferramentas de IA**, cada ferramenta mostra a mudança exata no arquivo dela antes de gravar; uma cópia do

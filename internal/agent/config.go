@@ -29,7 +29,8 @@ type Config struct {
 	Deck               []ButtonCfg `json:"deck,omitempty"`
 	Docker             *bool       `json:"docker,omitempty"` // report containers; on when Docker is installed
 	CI                 []string    `json:"ci,omitempty"`
-	GitHub             bool        `json:"github,omitempty"` // PRs, issues and notifications of the gh user (needs gh)     // "dono/repositório" whose last GitHub Actions run is shown (needs gh)
+	GitHub             bool        `json:"github,omitempty"` // PRs, issues and notifications of the gh user (needs gh)
+	Music              bool        `json:"music,omitempty"`  // what Spotify or Music is playing (Mac; asks for Automação once)     // "dono/repositório" whose last GitHub Actions run is shown (needs gh)
 }
 
 type DiskCfg struct {

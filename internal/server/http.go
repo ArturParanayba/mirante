@@ -42,6 +42,7 @@ func Run(ctx context.Context) error {
 	s := &srv{h: h}
 	go h.broadcast(ctx)
 	go h.watchLayout(ctx)
+	go h.watchStatus(ctx)
 	go h.calendars(ctx)
 	go h.trelloLoop(ctx)
 	go h.weatherLoop(ctx)
@@ -70,6 +71,8 @@ func Run(ctx context.Context) error {
 	mux.HandleFunc("GET /api/layout", s.device(s.getLayout))
 	mux.HandleFunc("PUT /api/layout", s.device(s.putLayout))
 	mux.HandleFunc("POST /api/github/open", s.device(s.openGitHub))
+	mux.HandleFunc("PUT /api/notes/{id}", s.device(s.putNote))
+	mux.HandleFunc("POST /api/music/{action}", s.device(s.musicAction))
 
 	mux.HandleFunc("POST /agent/v1/report", s.agent(s.report))
 	mux.HandleFunc("GET /agent/v1/commands", s.agent(s.commands))
@@ -145,7 +148,7 @@ func caHelper(ctx context.Context, listen string) {
 func headers(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		h.Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.scdn.co; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("X-Frame-Options", "DENY")

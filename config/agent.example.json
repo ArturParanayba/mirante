@@ -5,6 +5,7 @@
   "approvalTimeoutSec": 540,
   "ci": ["voce/api-pagamentos", "voce/site"],
   "github": true,
+  "music": true,
   "disks": [
     { "name": "Interno", "path": "/System/Volumes/Data" },
     { "name": "Externo", "path": "/Volumes/Externo" }

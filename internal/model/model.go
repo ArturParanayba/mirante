@@ -132,6 +132,39 @@ type Report struct {
 	Apps     []string  `json:"apps"`
 	Services []Service `json:"services,omitempty"`
 	GitHub   *GitHub   `json:"github,omitempty"`
+	Music    *Music    `json:"music,omitempty"`
+}
+
+// Music is what Spotify or Music is playing on a Mac.
+type Music struct {
+	App    string  `json:"app"`
+	State  string  `json:"state"` // playing | paused
+	Track  string  `json:"track"`
+	Artist string  `json:"artist"`
+	Album  string  `json:"album"`
+	Art    string  `json:"art,omitempty"` // https://i.scdn.co/image/… (Spotify only)
+	Pos    float64 `json:"pos"`           // seconds
+	Dur    float64 `json:"dur"`
+	At     int64   `json:"at"`
+}
+
+// ExtStatus is a public status page (Statuspage format) read by the server.
+type ExtStatus struct {
+	ID        string     `json:"id"`
+	Name      string     `json:"name"`
+	URL       string     `json:"url"`
+	State     string     `json:"state"` // ok | minor | major | maint | off (could not read)
+	Desc      string     `json:"desc"`
+	Incidents []Incident `json:"incidents"`
+	Comps     []string   `json:"comps"` // parts that are not operational
+	At        int64      `json:"at"`
+}
+
+type Incident struct {
+	Name    string `json:"name"`
+	Impact  string `json:"impact"`
+	Status  string `json:"status"`
+	Updated int64  `json:"updated"`
 }
 
 // GitHub is what the gh CLI of a computer reads for its signed-in user: PRs waiting for their review, their own

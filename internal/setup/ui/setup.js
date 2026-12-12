@@ -195,6 +195,7 @@ const VIEWS = {
     <div class="card"><h3 style="margin-top:0">Serviços mostrados no tablet</h3>
       <label style="color:var(--ink)"><input type="checkbox" id="cdocker"${a.docker === false ? '' : ' checked'}>Containers do Docker (quando o Docker está instalado)</label>
       <label style="color:var(--ink)"><input type="checkbox" id="cgh"${a.github ? ' checked' : ''}>GitHub: PRs para revisar, meus PRs, issues e notificações (para os widgets do GitHub; usa o <code>gh</code> deste computador, só leitura)</label>
+      <label style="color:var(--ink)"><input type="checkbox" id="cmusic"${a.music ? ' checked' : ''}>Música tocando: o que toca no Spotify ou no Música (só no Mac; na primeira vez o Mac pede permissão de Automação)</label>
       <label>Repositórios do GitHub Actions (um por linha, dono/nome; usa o <code>gh</code> deste computador)<textarea id="cci">${esc((a.ci || []).join('\n'))}</textarea></label>
       <div class="row" style="margin-top:10px"><button class="btn n" id="ghload">Ver meus repositórios</button><button class="btn go n" id="csave">Salvar</button></div><div id="ghlist" class="list"></div><p class="err"></p></div>
     <div class="card"><h3 style="margin-top:0">Serviço do coletor ${a.service.running ? pill('ok', 'rodando') : a.service.installed ? pill('bad', 'parado') : pill('', 'não instalado')}</h3>
@@ -343,7 +344,7 @@ document.addEventListener('click', async e => {
   if (d.rmcheck) return act(b, () => api('DELETE', 'checks/' + encodeURIComponent(d.rmcheck)), 'Site removido');
   if (d.svc) return act(b, () => api('POST', 'service/' + d.svc), 'Serviço ligado');
   if (b.id === 'joinbtn') return act(b, () => api('POST', 'join', { code: $('invcode').value }), 'Ligado ao servidor');
-  if (b.id === 'csave') return act(b, () => api('POST', 'collector', { docker: $('cdocker').checked, github: $('cgh').checked, ci: $('cci').value.split(/\s+/).filter(Boolean) }), 'Salvo');
+  if (b.id === 'csave') return act(b, () => api('POST', 'collector', { docker: $('cdocker').checked, github: $('cgh').checked, music: $('cmusic').checked, ci: $('cci').value.split(/\s+/).filter(Boolean) }), 'Salvo');
   if (b.id === 'ghload') {
     const r = await act(b, () => api('GET', 'gh/repos'), '', false);
     if (r) $('ghlist').innerHTML = r.slice(0, 40).map(n => `<div class="item"><span class="grow">${esc(n)}</span><button class="btn" data-addrepo="${esc(n)}">Adicionar</button></div>`).join('');
@@ -388,10 +389,10 @@ function layoutView() {
       <button class="btn n" data-lcol="-">− Coluna</button><button class="btn n" data-lcol="+">+ Coluna</button></div>
       <div class="lcols" style="grid-template-columns:${p.cols.map(c => `minmax(0,${c.w}fr)`).join(' ')}">${p.cols.map((c, ci) => `<div class="lcol" data-ci="${ci}">
         <select data-lw="${ci}" aria-label="Largura da coluna">${LW.map(([v, n]) => `<option value="${v}"${v === LW.reduce((a, [x]) => Math.abs(x - c.w) < Math.abs(a - c.w) ? x : a, 1) ? ' selected' : ''}>largura ${n}</option>`).join('')}</select>
-        ${c.items.map((w, wi) => { const t = lcat(w.type), cfg = w.cfg || {}, nm = w.type === 'value' && cfg.key ? 'Valor · ' + (cfg.label || cfg.key) : t.name;
+        ${c.items.map((w, wi) => { const t = lcat(w.type), cfg = w.cfg || {}, tag = cfg.label || cfg.title || cfg.key, nm = !t.once && tag ? (w.type === 'value' ? 'Valor' : t.name) + ' · ' + tag : t.name;
           const miss = (t.fields || []).some(f => f.required && !cfg[f.key]);
           const form = LOPEN === w.id && t.fields ? `<div class="lwf">${t.fields.map(f => `<label>${esc(f.label)}<input data-lf="${ci}:${wi}:${f.key}" maxlength="200" value="${esc(cfg[f.key] || '')}" placeholder="${esc(f.placeholder || '')}"></label>`).join('')}
-            ${w.type === 'value' ? '<p class="note">Mande o valor de qualquer computador ligado ao servidor: <code>mirante push NOME 42</code></p>' : ''}${w.type.startsWith('gh-') ? '<p class="note">Vazio mostra todos. Separe com vírgula; <code>dono/*</code> pega todos de um dono. Ligue o GitHub em Coletor.</p>' : ''}</div>` : '';
+            ${w.type === 'value' ? '<p class="note">Mande o valor de qualquer computador ligado ao servidor: <code>mirante push NOME 42</code></p>' : ''}${w.type === 'zones' ? '<p class="note">O fuso é o nome IANA: <code>Europe/Lisbon</code>, <code>America/New_York</code>, <code>Asia/Tokyo</code>.</p>' : ''}${w.type === 'status' ? '<p class="note">Disponíveis: anthropic, openai, github, cloudflare, vercel, supabase, npm.</p>' : ''}${w.type.startsWith('gh-') ? '<p class="note">Vazio mostra todos. Separe com vírgula; <code>dono/*</code> pega todos de um dono. Ligue o GitHub em Coletor.</p>' : ''}</div>` : '';
           return `<div class="lw${miss ? ' miss' : ''}" draggable="true" data-ci="${ci}" data-wi="${wi}"><b title="${esc(nm)}">${esc(nm)}</b>
           ${t.fields ? `<button class="x cfg" data-lcfg="${esc(w.id)}" aria-label="Ajustes do widget" title="Ajustes">⋯</button>` : ''}
           ${t.sizes.length > 1 ? `<select data-lsz="${ci}:${wi}" aria-label="Tamanho">${t.sizes.map(s => `<option value="${s}"${s === w.size ? ' selected' : ''}>${SZ[s]}</option>`).join('')}</select>` : `<small>${SZ[w.size] || ''}</small>`}

@@ -96,6 +96,6 @@ configuração. Pelo tablet só se mexe na arrumação; senhas e tokens de conec
 - [x] Fase 2, GitHub: PRs esperando sua revisão (com aviso), seus PRs com CI e revisões, issues atribuídas,
       notificações; pelo `gh` do coletor, sem token novo.
 - [x] Fase 3, valor por webhook: `mirante push NOME VALOR`, com histórico e gráfico; o widget pode repetir.
-- [ ] Fase 3, outros widgets genéricos: status de serviços externos (Anthropic, OpenAI,
-      GitHub), pomodoro, notas e checklist, música tocando, relógios de outros fusos.
+- [x] Fase 3, outros widgets: status externo (páginas de status de Anthropic, OpenAI, GitHub, Cloudflare, Vercel,
+      Supabase e npm), pomodoro, notas, música tocando (Spotify ou Música, no Mac) e relógios do mundo.
 - [ ] Fase 4: outros conectores conforme os pedidos nas issues (gasto de API, Slack, Home Assistant…).

@@ -177,6 +177,7 @@ type agentView struct {
 	Docker *bool             `json:"docker"`
 	CI     []string          `json:"ci"`
 	GitHub bool              `json:"github"`
+	Music  bool              `json:"music"`
 	Deck   []agent.ButtonCfg `json:"deck"`
 	Perms  *agent.Perms      `json:"perms"`
 	Hooks  []HookState       `json:"hooks"`
@@ -210,7 +211,7 @@ func (p *page) status(w http.ResponseWriter, r *http.Request) {
 	ac, _ := agent.ReadConfig()
 	av := agentView{Hooks: HookStates(), Sign: Signature(ctx, ""), Svc: ServiceState(ctx, "agent"), Perms: agent.ReadPerms()}
 	if ac != nil {
-		av.Server, av.Joined, av.Docker, av.CI, av.GitHub, av.Deck = ac.Server, ac.Server != "" && ac.Token != "", ac.Docker, ac.CI, ac.GitHub, ac.Deck
+		av.Server, av.Joined, av.Docker, av.CI, av.GitHub, av.Music, av.Deck = ac.Server, ac.Server != "" && ac.Token != "", ac.Docker, ac.CI, ac.GitHub, ac.Music, ac.Deck
 		if av.Joined {
 			pc, cancel := context.WithTimeout(ctx, 4*time.Second)
 			av.Online = ac.Ping(pc) == nil
@@ -428,6 +429,7 @@ func (p *page) routes(m *http.ServeMux) {
 			Docker bool     `json:"docker"`
 			CI     []string `json:"ci"`
 			GitHub bool     `json:"github"`
+			Music  bool     `json:"music"`
 		}
 		if !readIn(w, r, &in) {
 			return
@@ -442,7 +444,7 @@ func (p *page) routes(m *http.ServeMux) {
 			if err != nil {
 				return err
 			}
-			c.Docker, c.CI, c.GitHub = &in.Docker, in.CI, in.GitHub
+			c.Docker, c.CI, c.GitHub, c.Music = &in.Docker, in.CI, in.GitHub, in.Music
 			return agent.SaveConfig(c)
 		})
 	})

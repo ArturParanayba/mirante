@@ -75,6 +75,16 @@ var WidgetTypes = []WidgetType{
 		{Key: "key", Label: "Nome do valor", Placeholder: "vendas", Required: true},
 		{Key: "label", Label: "Título (opcional)", Placeholder: "Vendas hoje"},
 		{Key: "unit", Label: "Unidade (opcional)", Placeholder: "R$, %, ms"}}},
+	{"status", "Status externo", "Se Anthropic, OpenAI, GitHub e outros estão no ar, pelas páginas de status deles", []string{"s", "m"}, "m", true, false, []Field{
+		{Key: "providers", Label: "Serviços (vazio: Anthropic, OpenAI e GitHub)", Placeholder: "anthropic, openai, github, cloudflare, vercel, supabase, npm"}}},
+	{"pomodoro", "Pomodoro", "Foco e pausa com aviso sonoro; o tempo fica no tablet", []string{"s", "m"}, "m", true, false, []Field{
+		{Key: "focus", Label: "Minutos de foco", Placeholder: "25"},
+		{Key: "pause", Label: "Minutos de pausa", Placeholder: "5"}}},
+	{"notes", "Notas", "Uma lista de coisas para fazer, guardada no servidor", []string{"s", "m", "l"}, "m", false, false, []Field{
+		{Key: "title", Label: "Título (opcional)", Placeholder: "Hoje"}}},
+	{"music", "Música tocando", "O que toca no Spotify ou no Música do Mac, com os controles", []string{"s", "m"}, "m", true, false, nil},
+	{"zones", "Relógios do mundo", "A hora em outras cidades", []string{"s", "m"}, "s", false, false, []Field{
+		{Key: "zones", Label: "Cidades (Nome=fuso, separadas por vírgula)", Placeholder: "Lisboa=Europe/Lisbon, Nova York=America/New_York", Required: true}}},
 }
 
 var PageKinds = map[string]string{"cols": "Colunas", "deck": "Deck de atalhos", "tarefas": "Tarefas (Trello)"}
@@ -260,7 +270,7 @@ func Templates() []Template {
 				{1.05, []Widget{w("gh-reviews", "m"), w("gh-prs", "l"), w("services", "m")}},
 			}},
 			{ID: "sistema", Name: "Sistema", Kind: "cols", Cols: []Column{
-				{1, []Widget{w("gh-issues", "l")}},
+				{1, []Widget{w("status", "m"), w("gh-issues", "l")}},
 				{1.2, []Widget{w("computers", "l")}},
 			}},
 			{ID: "agenda", Name: "Agenda", Kind: "cols", Cols: []Column{

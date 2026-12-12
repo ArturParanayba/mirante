@@ -68,12 +68,13 @@ type Hub struct {
 	checks    map[string]*checkState
 	layout    model.Layout
 	layoutAt  time.Time
+	ext       map[string]model.ExtStatus
 }
 
 func NewHub(cfg *Config) *Hub {
 	h := &Hub{cfg: cfg, stored: loadStored(), machines: map[string]*machine{}, approvals: map[string]*pending{},
 		calErr: map[string]string{}, checks: map[string]*checkState{}, subs: map[chan []byte]struct{}{}, dirty: make(chan struct{}, 1), trelloNow: make(chan struct{}, 1),
-		hookSess: map[string]*hookSess{}, questions: map[string]question{}, layout: LoadLayout(), layoutAt: layoutMod()}
+		hookSess: map[string]*hookSess{}, questions: map[string]question{}, layout: LoadLayout(), layoutAt: layoutMod(), ext: map[string]model.ExtStatus{}}
 	for _, a := range cfg.Agents {
 		h.machines[a.ID] = &machine{cfg: a, wake: make(chan struct{}, 1)}
 	}
@@ -353,23 +354,32 @@ type MeetingView struct {
 }
 
 type Snapshot struct {
-	Now       int64            `json:"now"`
-	Machines  []MachineView    `json:"machines"`
-	Sessions  []model.Session  `json:"sessions"`
-	Approvals []ApprovalView   `json:"approvals"`
-	Limits    []LimitView      `json:"limits"`
-	Calendars []CalendarView   `json:"calendars"`
-	Events    []Event          `json:"events"`
-	Meeting   *MeetingView     `json:"meeting"`
-	Deck      []DeckView       `json:"deck"`
-	Apps      []string         `json:"apps"`
-	Board     *Board           `json:"board"`
-	Errors    []string         `json:"errors"`
-	Weather   *Weather         `json:"weather"`
-	Services  []ServiceView    `json:"services"`
-	Layout    model.Layout     `json:"layout"`
-	GitHub    *model.GitHub    `json:"github"`
-	Values    map[string]Value `json:"values"`
+	Now       int64             `json:"now"`
+	Machines  []MachineView     `json:"machines"`
+	Sessions  []model.Session   `json:"sessions"`
+	Approvals []ApprovalView    `json:"approvals"`
+	Limits    []LimitView       `json:"limits"`
+	Calendars []CalendarView    `json:"calendars"`
+	Events    []Event           `json:"events"`
+	Meeting   *MeetingView      `json:"meeting"`
+	Deck      []DeckView        `json:"deck"`
+	Apps      []string          `json:"apps"`
+	Board     *Board            `json:"board"`
+	Errors    []string          `json:"errors"`
+	Weather   *Weather          `json:"weather"`
+	Services  []ServiceView     `json:"services"`
+	Layout    model.Layout      `json:"layout"`
+	GitHub    *model.GitHub     `json:"github"`
+	Values    map[string]Value  `json:"values"`
+	Notes     map[string]Note   `json:"notes"`
+	Status    []model.ExtStatus `json:"status"`
+	Music     *MusicView        `json:"music"`
+}
+
+type MusicView struct {
+	model.Music
+	Machine string `json:"machine"`
+	PC      string `json:"pc"`
 }
 
 type ServiceView struct {
@@ -397,6 +407,11 @@ func (h *Hub) snapshot() Snapshot {
 	for k, v := range h.stored.Values {
 		s.Values[k] = v
 	}
+	s.Notes = make(map[string]Note, len(h.stored.Notes))
+	for k, v := range h.stored.Notes {
+		s.Notes[k] = v
+	}
+	s.Status = h.extList()
 	if s.Events == nil {
 		s.Events = []Event{}
 	}
@@ -439,6 +454,9 @@ func (h *Hub) snapshot() Snapshot {
 			if old, ok := limits[k]; !ok || l.At > old.At {
 				limits[k] = l
 			}
+		}
+		if mu := m.rep.Music; mu != nil && (s.Music == nil || mu.State == "playing" && s.Music.State != "playing" || mu.State == s.Music.State && mu.At > s.Music.At) {
+			s.Music = &MusicView{Music: *mu, Machine: a.ID, PC: a.Name}
 		}
 		if g := m.rep.GitHub; g != nil && (s.GitHub == nil || g.At > s.GitHub.At) {
 			s.GitHub = g

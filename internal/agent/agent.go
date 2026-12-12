@@ -36,6 +36,7 @@ type Agent struct {
 	appsAt   time.Time
 	services []model.Service
 	github   *model.GitHub
+	music    *model.Music
 }
 
 func Run(ctx context.Context) error {
@@ -62,6 +63,7 @@ func Run(ctx context.Context) error {
 	go a.commands(ctx)
 	go a.servicesLoop(ctx)
 	go a.githubLoop(ctx)
+	go a.musicLoop(ctx)
 	go checkPerms(ctx)
 	t := time.NewTicker(2 * time.Second)
 	defer t.Stop()
@@ -123,6 +125,7 @@ func (a *Agent) report(ctx context.Context) model.Report {
 	}
 	r.Services = a.services
 	r.GitHub = a.github
+	r.Music = a.music
 	a.mu.Unlock()
 	if runtime.GOOS == "darwin" {
 		r.Meeting = a.meet.read(ctx)
@@ -199,6 +202,12 @@ func (a *Agent) exec(ctx context.Context, c model.Command) {
 		msg, err = a.meet.act(ctx, c.Action)
 	case "focus":
 		msg, err = a.focusSession(ctx, c.Kind, c.Value)
+	case "media":
+		if c.Action == "playpause" || c.Action == "next" || c.Action == "prev" {
+			err = media(ctx, c.Action)
+		} else {
+			err = errors.New("ação de mídia recusada")
+		}
 	default:
 		err = errors.New("comando desconhecido")
 	}

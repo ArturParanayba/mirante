@@ -98,3 +98,77 @@ func (s *srv) openGitHub(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
+
+// Note is the list of a "Notas" widget, kept by widget id.
+type Note struct {
+	Items []NoteItem `json:"items"`
+	At    int64      `json:"at"`
+}
+
+type NoteItem struct {
+	T    string `json:"t"`
+	Done bool   `json:"done,omitempty"`
+}
+
+const maxNotes = 30
+
+var noteID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,23}$`)
+
+func (s *srv) putNote(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var in Note
+	if !noteID.MatchString(id) || !readJSON(w, r, 32<<10, &in) {
+		if !noteID.MatchString(id) {
+			fail(w, 400, "nota inválida")
+		}
+		return
+	}
+	if len(in.Items) > 60 {
+		fail(w, 400, "no máximo 60 itens por lista")
+		return
+	}
+	items := []NoteItem{}
+	for _, it := range in.Items {
+		it.T = strings.TrimSpace(it.T)
+		if it.T == "" {
+			continue
+		}
+		if len([]rune(it.T)) > 200 {
+			fail(w, 400, "item com mais de 200 letras")
+			return
+		}
+		items = append(items, it)
+	}
+	s.h.mu.Lock()
+	s.h.stored.Notes[id] = Note{Items: items, At: time.Now().UnixMilli()}
+	if len(s.h.stored.Notes) > maxNotes {
+		old := ""
+		for k, n := range s.h.stored.Notes {
+			if old == "" || n.At < s.h.stored.Notes[old].At {
+				old = k
+			}
+		}
+		delete(s.h.stored.Notes, old)
+	}
+	s.h.mu.Unlock()
+	s.h.saveStored()
+	s.h.changed()
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+var musicActions = map[string]bool{"playpause": true, "next": true, "prev": true}
+
+// musicAction sends play/pause, next or previous to the Mac whose player the tablet is showing.
+func (s *srv) musicAction(w http.ResponseWriter, r *http.Request) {
+	a := r.PathValue("action")
+	if !musicActions[a] {
+		fail(w, 400, "ação inválida")
+		return
+	}
+	m := s.h.snapshot().Music
+	if m == nil || !s.h.enqueue(m.Machine, model.Command{Type: "media", Action: a}) {
+		fail(w, 503, "nenhum player aberto")
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}

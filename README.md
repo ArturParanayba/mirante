@@ -46,6 +46,8 @@ quer ver (Mac ou Linux) e um tablet com Safari (iPad) ou Chrome (Android). O Tai
   notificações, pelo `gh` que já está logado no computador. Só leitura.
 - **Qualquer número no tablet:** `mirante push vendas 1284` mostra o valor num widget, com um gráfico pequeno.
   Serve para script, cron ou CI.
+- **Mais widgets:** status de Anthropic, OpenAI, GitHub e outros (com aviso quando caem), pomodoro, notas,
+  a música que está tocando no Mac (com os controles) e relógios de outras cidades.
 
 Toque em qualquer card para ver os detalhes. O som só sai depois de um toque na tela (regra do navegador); em
 os ajustes do tablet (ícone no topo) → **Testar som** dá para conferir o volume.
