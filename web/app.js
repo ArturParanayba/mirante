@@ -283,7 +283,7 @@ function openSheet(kind, arg) { cur = { kind, arg }; $('modal').classList.add('o
 function closeSheet() { cur = null; $('modal').classList.remove('open'); }
 function sheet() {
   if (!cur) return;
-  const el = $('sheet'), top = el.scrollTop, B = { event: evSheet, week: weekSheet, approval: apSheet, session: ssSheet, limit: limSheet, pc: pcSheet, tile: tileSheet, add: addSheet, meet: meetSheet, tcard: tcSheet, info: infoSheet, wx: wxSheet, svc: svSheet, svall: svAllSheet, set: setSheet, lpage: lpageSheet, wadd: waddSheet, tpl: tplSheet, wcfg: wcfgSheet, gh: ghSheet, stx: stxSheet, pglist: pgListSheet }[cur.kind];
+  const el = $('sheet'), top = el.scrollTop, B = { event: evSheet, week: weekSheet, approval: apSheet, session: ssSheet, limit: limSheet, pc: pcSheet, tile: tileSheet, add: addSheet, meet: meetSheet, tcard: tcSheet, info: infoSheet, wx: wxSheet, svc: svSheet, svall: svAllSheet, set: setSheet, lpage: lpageSheet, wadd: waddSheet, tpl: tplSheet, wcfg: wcfgSheet, gh: ghSheet, stx: stxSheet, pglist: pgListSheet, pmset: pmSheet }[cur.kind];
   const out = B(cur.arg); if (!out) { closeSheet(); return; }
   el.innerHTML = `<button class="x" data-close aria-label="Fechar">×</button>` + out.html;
   out.after && out.after(); el.scrollTop = top;
@@ -768,6 +768,7 @@ function pomoAct(a) {
   if (a === 'resume') { POMO.end = now + POMO.left; POMO.left = 0; }
   if (a === 'reset') Object.assign(POMO, { mode: 'idle', end: 0, left: 0 });
   if (a === 'skip') { POMO.end = now; pomoTick(); return; }
+  if (a === 'more') { if (POMO.end) POMO.end += 5 * MIN; else POMO.left += 5 * MIN; toast('Mais 5 minutos'); }
   pomoSave(); pomo();
 }
 function pomoTick() {
@@ -786,8 +787,51 @@ function pomo() {
     b.querySelector('.pmr').textContent = POMO.n && POMO.day === new Date().toDateString() ? `${POMO.n} hoje` : '';
     b.querySelector('.pmbar i').style.width = (run ? Math.min(100, Math.max(0, (1 - left / total) * 100)) : 0) + '%';
     const btn = (a, t, cls = 'ghost') => `<button class="btn ${cls}" data-pm="${a}">${t}</button>`;
-    const html = !run ? btn('start', 'Começar foco', 'allow') : paused ? btn('resume', 'Continuar', 'allow') + btn('reset', 'Zerar') : btn('pause', 'Pausar') + btn('skip', POMO.mode === 'focus' ? 'Pular' : 'Pular pausa');
+    const html = !run ? btn('start', `Começar ${pomoMin('focus')} min`, 'allow') : paused ? btn('resume', 'Continuar', 'allow') + btn('reset', 'Zerar') : btn('pause', 'Pausar') + btn('more', '+5 min') + btn('skip', POMO.mode === 'focus' ? 'Pular' : 'Pular pausa');
     const pb = b.querySelector('.pmb'); if (pb.dataset.k !== html) { pb.dataset.k = html; pb.innerHTML = html; }
+  });
+}
+
+// adjusting the pomodoro right on the widget: the minutes go to its settings in the layout, like the ⋯ of the editor
+const PM_FOCUS = [15, 20, 25, 30, 45, 50, 60, 90], PM_PAUSE = [5, 10, 15, 20, 30];
+function pmSheet() {
+  const chips = (k, list) => list.map(v => `<button class="chip pmc${pomoMin(k) === v ? ' act' : ''}" data-pmv="${k}:${v}">${v}</button>`).join('');
+  const run = POMO.mode !== 'idle';
+  return { html: `<div class="who" style="color:#f472b6">Pomodoro</div><h3>Ajustar o pomodoro</h3>
+    <h5>MINUTOS DE FOCO</h5><div class="pmcs">${chips('focus', PM_FOCUS)}</div>
+    <h5>MINUTOS DE PAUSA</h5><div class="pmcs">${chips('pause', PM_PAUSE)}</div>
+    <p class="note">${run ? 'Vale a partir do próximo ciclo; para o atual, use +5 min ou Pular. ' : ''}Fica salvo na tela do tablet, para todos os tablets.</p>` };
+}
+function pomoSet(k, v) {
+  const L = clone(LAYOUT); let w = null;
+  for (const p of L.pages) for (const c of p.cols || []) for (const x of c.items) if (x.type === 'pomodoro' && !w) w = x;
+  if (!w) return;
+  w.cfg = Object.assign({}, w.cfg, { [k]: String(v) });
+  const done = () => { pomo(); sheet(); };
+  if (DEMO) { LAYOUT = L; layoutKey = JSON.stringify(L); return done(); }
+  api('PUT', 'api/layout', L).then(saved => { layoutKey = ''; useLayout(saved); done(); }).catch(e => toast(e.message));
+}
+
+// calendar by days: one cell per day, side by side when there is room
+const isAllDay = e => { const s = e.s, len = e.e - e.s; return s.getHours() === 0 && s.getMinutes() === 0 && len >= 23 * H && Math.abs(len / D - Math.round(len / D)) < .05; };
+function days() {
+  document.querySelectorAll('.wg[data-type=days]').forEach(wg => {
+    const cfg = wcfg(wg.dataset.wid), size = wg.classList.contains('w-s') ? 's' : wg.classList.contains('w-l') ? 'l' : 'm';
+    const n = Math.min(14, Math.max(1, Math.round(+cfg.days) || { s: 3, m: 5, l: 7 }[size])), per = { s: 3, m: 5, l: 8 }[size];
+    const t0 = dayKey(Date.now()), now = Date.now(); let total = 0, html = '';
+    for (let i = 0; i < n; i++) {
+      const a = t0 + i * D, b = a + D, d = new Date(a);
+      const list = EVENTS.filter(e => +e.s < b && +e.e > a).sort((x, y) => isAllDay(y) - isAllDay(x) || x.s - y.s);
+      total += list.length;
+      const rows = list.slice(0, per).map(e => isAllDay(e)
+        ? `<button class="dya tap" data-ev="${esc(e.id)}" style="--c:${col(e.acc)}">${esc(e.n)}</button>`
+        : `<button class="dye tap${+e.e < now ? ' past' : +e.s <= now ? ' now' : ''}" data-ev="${esc(e.id)}"><i class="dot" style="background:${col(e.acc)}"></i><span class="num">${+e.s < a ? '…' : hm(e.s)}</span><b>${esc(e.n)}</b></button>`).join('');
+      html += `<div class="dy${i === 0 ? ' today' : ''}${d.getDay() % 6 === 0 ? ' we' : ''}"><div class="dyh"><span>${i === 0 ? 'HOJE' : i === 1 && size === 'm' ? 'AMANHÃ' : d.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '').toUpperCase()}</span><b class="num">${d.getDate()}</b></div>
+        ${rows || '<div class="dyf">livre</div>'}${list.length > per ? `<button class="dym tap" data-dyweek>+${list.length - per}</button>` : ''}</div>`;
+    }
+    wg.querySelector('.dysum').textContent = `${n} dias · ${total} compromisso${total === 1 ? '' : 's'}`;
+    const g = wg.querySelector('.dyg'), k = html.replace(/ now| past/g, '') + Math.floor(now / MIN);
+    if (g.dataset.k !== k) { g.dataset.k = k; g.innerHTML = html; }
   });
 }
 
@@ -1103,15 +1147,17 @@ const WIDGETS = {
     html: () => `<div class="card val"><div class="hd vl"></div><div class="vrow"><b class="vv num">—</b><span class="vu"></span></div><div class="vsp"></div><small class="va"></small></div>` },
   status: { name: 'Status externo', sizes: ['s', 'm'], def: 'm', fields: [{ key: 'providers', label: 'Serviços (vazio: Anthropic, OpenAI e GitHub)', ph: 'anthropic, openai, github, cloudflare, vercel, supabase, npm' }],
     html: () => `<div class="card stx"><div class="hd" style="color:var(--teal)">STATUS EXTERNO<small class="stsum"></small></div><div class="stl"></div></div>` },
+  days: { name: 'Calendário por dias', sizes: ['s', 'm', 'l'], def: 'm', fields: [{ key: 'days', label: 'Quantos dias (vazio: 3, 5 ou 7, pelo tamanho)', ph: '7' }],
+    html: () => `<div class="card grow dys"><div class="hd tap" data-dyweek role="button" tabindex="0" style="color:var(--blue)">CALENDÁRIO<small class="dysum"></small><span class="more">›</span></div><div class="dyg"></div></div>` },
   pomodoro: { name: 'Pomodoro', sizes: ['s', 'm'], def: 'm', fields: [{ key: 'focus', label: 'Minutos de foco', ph: '25' }, { key: 'pause', label: 'Minutos de pausa', ph: '5' }],
-    html: () => `<div class="card pomo"><div class="hd pmh">POMODORO<small class="pmr"></small></div><div class="pmt num">25:00</div><div class="pmbar"><i></i></div><div class="pmb"></div></div>` },
+    html: () => `<div class="card pomo"><div class="hd pmh">POMODORO<small class="pmr"></small><button class="pmset" data-pmset aria-label="Ajustar o pomodoro">ajustar</button></div><button class="pmt num" data-pmset aria-label="Ajustar o pomodoro">25:00</button><div class="pmbar"><i></i></div><div class="pmb"></div></div>` },
   notes: { name: 'Notas', sizes: ['s', 'm', 'l'], def: 'm', multi: true, fields: [{ key: 'title', label: 'Título (opcional)', ph: 'Hoje' }],
     html: () => `<div class="card grow nts"><div class="hd ntt"></div><div class="list ntl"></div><form class="ntf"><input class="nti" maxlength="200" placeholder="Adicionar…" enterkeyhint="done" autocomplete="off"><button type="button" class="ntclr" data-ntclr>Limpar feitos</button></form></div>` },
   music: { name: 'Música tocando', sizes: ['s', 'm'], def: 'm', html: () => `<div class="card mus"><div class="msb"></div></div>` },
   zones: { name: 'Relógios do mundo', sizes: ['s', 'm'], def: 's', multi: true, fields: [{ key: 'zones', label: 'Cidades (Nome=fuso, separadas por vírgula)', ph: 'Lisboa=Europe/Lisbon, Nova York=America/New_York', req: true }],
     html: () => `<div class="card zn"><div class="hd" style="color:var(--blue)">RELÓGIOS</div><div class="znl"></div></div>` }
 };
-const WDESC = { clock: 'Hora, data, clima e o resumo do que precisa de você', meeting: 'A reunião que está acontecendo ou a próxima, com os controles', agenda: 'Compromissos de hoje e dos próximos dias',
+const WDESC = { days: 'Os próximos dias lado a lado, com os compromissos de cada um', clock: 'Hora, data, clima e o resumo do que precisa de você', meeting: 'A reunião que está acontecendo ou a próxima, com os controles', agenda: 'Compromissos de hoje e dos próximos dias',
   approvals: 'Os pedidos de Permitir / Negar; sempre presente', services: 'Sites vigiados, containers e CI, em bolinhas', sessions: 'O que está trabalhando, o que terminou e o que espera você',
   limits: 'Janelas de 5 horas e semanal, com a projeção', computers: 'CPU, memória, discos e rede de cada computador',
   'gh-reviews': 'PRs esperando a sua revisão, com aviso quando chega um', 'gh-prs': 'Seus PRs abertos, com o CI e as revisões',
@@ -1330,7 +1376,7 @@ document.addEventListener('contextmenu', e => { if (editSpot(e.target)) e.preven
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-favt],[data-pgstep],[data-pglist],[data-stx],[data-pm],[data-nt],[data-ntclr],[data-mu],[data-gh],[data-ghopen],[data-focus],[data-set],[data-sv],#svc,[data-svopen],[data-test],[data-nightnow],#wx,[data-info],[data-dec],[data-close],[data-ss],[data-ap],[data-lim],[data-pc],[data-ev],[data-tile],[data-tab],[data-add],[data-del],[data-fire],[data-go],[data-meet],[data-tc],[data-mv],[data-tv],[data-tf],[data-otr],#agHead,#approval.ap');
+  const t = e.target.closest('[data-pmset],[data-pmv],[data-dyweek],[data-favt],[data-pgstep],[data-pglist],[data-stx],[data-pm],[data-nt],[data-ntclr],[data-mu],[data-gh],[data-ghopen],[data-focus],[data-set],[data-sv],#svc,[data-svopen],[data-test],[data-nightnow],#wx,[data-info],[data-dec],[data-close],[data-ss],[data-ap],[data-lim],[data-pc],[data-ev],[data-tile],[data-tab],[data-add],[data-del],[data-fire],[data-go],[data-meet],[data-tc],[data-mv],[data-tv],[data-tf],[data-otr],#agHead,#approval.ap');
   if (!t) { if (e.target.id === 'modal') closeSheet(); return; }
   if (t.dataset.dec !== undefined) { e.stopPropagation(); decide(t.dataset.dec === '1', +(t.dataset.i || 0)); return; }
   if (t.dataset.close !== undefined) return closeSheet();
@@ -1367,6 +1413,9 @@ document.addEventListener('click', e => {
   if (t.dataset.add !== undefined) return openSheet('add');
   if (t.dataset.fire) { closeSheet(); return fire(t.dataset.fire); }
   if (t.dataset.favt) return toggleFav(t.dataset.favt);
+  if (t.dataset.pmset !== undefined) return openSheet('pmset');
+  if (t.dataset.pmv) { const [k, v] = t.dataset.pmv.split(':'); return pomoSet(k, +v); }
+  if (t.dataset.dyweek !== undefined) return openSheet('week');
   if (t.dataset.del && !DEMO) { const b = CUSTOM.find(x => x.id === t.dataset.del); closeSheet(); if (b) send('DELETE', 'api/custom/' + encodeURIComponent(b.bid), null, 'Botão removido'); return; }
   if (t.dataset.del) { CUSTOM = CUSTOM.filter(x => x.id !== t.dataset.del); saveCustom(); closeSheet(); renderDeck(); return toast('Botão removido'); }
   if (t.dataset.go) { closeSheet(); return goPage(+t.dataset.go); }
@@ -1394,7 +1443,7 @@ document.addEventListener('keydown', e => {
 });
 let tt;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2600); }
-function render() { status(); agenda(); approval(); services(); sessions(); limits(); pcs(); weather(); github(); values(); extStatus(); notes(); music(); zones(); pomo(); if (!cur || cur.kind !== 'add') sheet(); }
+function render() { status(); agenda(); days(); approval(); services(); sessions(); limits(); pcs(); weather(); github(); values(); extStatus(); notes(); music(); zones(); pomo(); if (!cur || cur.kind !== 'add') sheet(); }
 
 /* ---------- server connection ---------- */
 async function api(method, path, body) {

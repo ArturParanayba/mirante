@@ -110,11 +110,27 @@ mirante push vendas ""            # apaga
 Sem o `mirante`, dá para usar o `curl` com o token do coletor (o de `agent.json`):
 `curl -H "Authorization: Bearer TOKEN" -d '{"key":"vendas","value":"1284"}' https://servidor/agent/v1/values`.
 
+**Exemplo: aviso de fim de tarefa do Claude Code.** O script
+[`docs/exemplos/claude-fim-de-tarefa.sh`](exemplos/claude-fim-de-tarefa.sh) é um gancho `Stop`: quando o Claude
+termina de responder, o widget Valor `ultima-tarefa` mostra o projeto, a hora e o começo da resposta
+(`api-pagamentos 14:32 · Os testes passaram e o PR está aberto…`). Copie o script para `~/.local/bin/` e acrescente
+em `~/.claude/settings.json`, dentro de `"hooks"`:
+
+```json
+"Stop": [{ "hooks": [{ "type": "command", "command": "~/.local/bin/claude-fim-de-tarefa.sh" }] }]
+```
+
+Se já existe uma entrada `Stop`, acrescente o gancho na lista dela. O script precisa do `jq`, nunca atrasa o Claude
+Code e, com `MIRANTE_SO_PROJETO=1`, manda só o projeto e a hora (sem o texto da resposta).
+
 **Outros widgets.**
 - **Status externo:** lê pelo servidor, a cada 3 minutos, as páginas de status públicas de Anthropic, OpenAI e
   GitHub (no ajuste dá para escolher também cloudflare, vercel, supabase e npm). Toca o aviso de serviço com
   problema quando algum sai do ar.
-- **Pomodoro:** foco e pausa (25 e 5 minutos, ajustáveis), com som no fim. O tempo fica no próprio tablet.
+- **Pomodoro:** foco e pausa (25 e 5 minutos), com som no fim. Toque no tempo (ou em "ajustar") para escolher os
+  minutos ali mesmo; durante o foco, **+5 min** estende o ciclo atual. O tempo fica no próprio tablet.
+- **Calendário por dias:** os próximos dias lado a lado (3, 5 ou 7, pelo tamanho, ou até 14 no ajuste), com os
+  compromissos de cada um; eventos de dia inteiro aparecem como faixas coloridas. Toque num evento para os detalhes.
 - **Notas:** uma lista de coisas para fazer, guardada no servidor; toque num item para marcar como feito.
 - **Música tocando:** na tela **Coletor** do Mac, marque **Música tocando**. Mostra o que toca no Spotify ou no
   Música, com tocar/pausar e próxima. Na primeira vez o Mac pede permissão de Automação para o Mirante.

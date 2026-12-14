@@ -62,6 +62,8 @@ var WidgetTypes = []WidgetType{
 	{"clock", "Relógio", "Hora, data, clima e o resumo do que precisa de você", []string{"m"}, "m", true, false, nil},
 	{"meeting", "Próxima reunião", "A reunião que está acontecendo ou a próxima, com os controles", []string{"m"}, "m", true, false, nil},
 	{"agenda", "Agenda", "Compromissos de hoje e dos próximos dias", []string{"s", "m", "l"}, "l", true, false, nil},
+	{"days", "Calendário por dias", "Os próximos dias lado a lado, com os compromissos de cada um", []string{"s", "m", "l"}, "m", true, false, []Field{
+		{Key: "days", Label: "Quantos dias (vazio: 3, 5 ou 7, pelo tamanho)", Placeholder: "7"}}},
 	{"approvals", "Autorizações", "Os pedidos de Permitir / Negar; sempre presente", []string{"m"}, "m", true, true, nil},
 	{"services", "Serviços", "Sites vigiados, containers e CI, em bolinhas", []string{"m"}, "m", true, false, nil},
 	{"sessions", "Sessões de IA", "O que está trabalhando, o que terminou e o que espera você", []string{"s", "m", "l"}, "l", true, false, nil},
