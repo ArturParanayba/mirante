@@ -124,6 +124,9 @@ Se já existe uma entrada `Stop`, acrescente o gancho na lista dela. O script pr
 Code e, com `MIRANTE_SO_PROJETO=1`, manda só o projeto e a hora (sem o texto da resposta).
 
 **Outros widgets.**
+- **Sessões de IA com filtro:** no ajuste (⋯), escolha só alguns projetos (`api-*, app-receitas`; `!teste-*` tira),
+  provedores (`claude, codex`) ou computadores, e dê um título. Dá para ter vários quadros de sessões, cada um com
+  o seu filtro; vazio mostra tudo.
 - **Status externo:** lê pelo servidor, a cada 3 minutos, as páginas de status públicas de Anthropic, OpenAI e
   GitHub (no ajuste dá para escolher também cloudflare, vercel, supabase e npm). Toca o aviso de serviço com
   problema quando algum sai do ar.

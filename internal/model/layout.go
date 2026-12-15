@@ -66,7 +66,11 @@ var WidgetTypes = []WidgetType{
 		{Key: "days", Label: "Quantos dias (vazio: 3, 5 ou 7, pelo tamanho)", Placeholder: "7"}}},
 	{"approvals", "Autorizações", "Os pedidos de Permitir / Negar; sempre presente", []string{"m"}, "m", true, true, nil},
 	{"services", "Serviços", "Sites vigiados, containers e CI, em bolinhas", []string{"m"}, "m", true, false, nil},
-	{"sessions", "Sessões de IA", "O que está trabalhando, o que terminou e o que espera você", []string{"s", "m", "l"}, "l", true, false, nil},
+	{"sessions", "Sessões de IA", "O que está trabalhando, o que terminou e o que espera você; com filtro, dá para ter várias", []string{"s", "m", "l"}, "l", false, false, []Field{
+		{Key: "title", Label: "Título (opcional)", Placeholder: "Clientes"},
+		{Key: "projects", Label: "Só estes projetos (opcional; * e ! para tirar)", Placeholder: "api-*, app-receitas, !teste-*"},
+		{Key: "tools", Label: "Só estes provedores (opcional)", Placeholder: "claude, codex"},
+		{Key: "pcs", Label: "Só estes computadores (opcional)", Placeholder: "Mac mini"}}},
 	{"limits", "Limites de uso", "Janelas de 5 horas e semanal, com a projeção", []string{"m"}, "m", true, false, nil},
 	{"computers", "Computadores", "CPU, memória, discos e rede de cada computador", []string{"m", "l"}, "l", true, false, nil},
 	{"gh-reviews", "GitHub · revisões", "PRs esperando a sua revisão, com aviso quando chega um", []string{"s", "m", "l"}, "m", true, false, []Field{reposField}},

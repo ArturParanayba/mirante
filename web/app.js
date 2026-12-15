@@ -222,14 +222,29 @@ function focus(id) {
   if (DEMO) return toast(`Abrindo ${s.proj} no ${WHERE[s.where] || 'Mac'}`);
   send('POST', 'api/sessions/focus', { session: id }, '');
 }
+// A sessions widget can show only some projects, providers or computers: a list separated by commas, where *
+// matches anything and ! takes out (only "!x" entries = everything but x). Empty = everything.
+const globRe = p => new RegExp('^' + p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$', 'i');
+function matchList(spec, ...vals) {
+  const parts = String(spec || '').split(',').map(x => x.trim()).filter(Boolean); if (!parts.length) return true;
+  const inc = parts.filter(p => !p.startsWith('!')), exc = parts.filter(p => p.startsWith('!')).map(p => p.slice(1).trim()).filter(Boolean);
+  const hit = p => vals.some(v => v && globRe(p).test(v));
+  return (!inc.length || inc.some(hit)) && !exc.some(hit);
+}
+const sessFilter = cfg => s => matchList(cfg.projects, s.proj) && matchList(cfg.tools, s.tool, toolOf(s.tool).short, toolOf(s.tool).name) && matchList(cfg.pcs, s.pc);
 function sessions() {
-  const order = { wait: 0, done: 1, work: 2, idle: 3 };
-  const list = SESSIONS.slice().sort((a, b) => order[a.st] - order[b.st] || a.since - b.since);
-  const c = k => SESSIONS.filter(s => s.st === k).length;
-  $('sum').textContent = `${c('wait') + c('done')} esperando você · ${c('work')} trabalhando · ${c('idle')} ${c('idle') === 1 ? 'parada' : 'paradas'}`;
+  document.querySelectorAll('.wg[data-type=sessions]').forEach(wg => sessionsIn(wg, wcfg(wg.dataset.wid)));
+}
+function sessionsIn(wg, cfg) {
+  const q = c => wg.querySelector(c), order = { wait: 0, done: 1, work: 2, idle: 3 };
+  const mine = SESSIONS.filter(sessFilter(cfg)), filtered = !!(cfg.projects || cfg.tools || cfg.pcs);
+  const list = mine.slice().sort((a, b) => order[a.st] - order[b.st] || a.since - b.since);
+  const c = k => mine.filter(s => s.st === k).length;
+  q('.sst').textContent = (cfg.title || 'Sessões').toUpperCase();
+  q('.ssum').textContent = `${c('wait') + c('done')} esperando você · ${c('work')} trabalhando · ${c('idle')} ${c('idle') === 1 ? 'parada' : 'paradas'}` + (filtered ? ` · filtro: ${[cfg.projects, cfg.tools, cfg.pcs].filter(Boolean).join(' · ')}` : '');
   const next = list.find(s => (s.st === 'wait' || s.st === 'done') && onMac(s));
-  $('jump').innerHTML = next ? `<button class="jump" data-focus="${esc(next.id)}" aria-label="Abrir ${esc(next.proj)} no Mac">Ir para ${esc(next.proj)}<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg></button>` : '';
-  $('sessions').innerHTML = (list.length ? '' : '<div class="idle-ap">Nenhuma sessão aberta</div>') + list.map(s => `<button class="ss tap ${s.st}" data-ss="${esc(s.id)}">
+  q('.jumpw').innerHTML = next ? `<button class="jump" data-focus="${esc(next.id)}" aria-label="Abrir ${esc(next.proj)} no Mac">Ir para ${esc(next.proj)}<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg></button>` : '';
+  q('.ssl').innerHTML = (list.length ? '' : `<div class="idle-ap">${filtered && SESSIONS.length ? 'Nenhuma sessão com esse filtro' : 'Nenhuma sessão aberta'}</div>`) + list.map(s => `<button class="ss tap ${s.st}" data-ss="${esc(s.id)}">
       <i class="dot" style="background:${ST[s.st][1]}"></i>${ICON[s.tool]}
       <span class="p">${esc(s.proj)}<small>${esc(s.pc)} · ${s.question ? 'pergunta para você' : ST[s.st][0]}</small></span>
       <span class="a num" style="color:${s.st === 'idle' ? 'var(--mute)' : ST[s.st][1]}">${ago(s.since)}</span></button>`).join('');
@@ -938,6 +953,7 @@ if (DEMO) {
       { repo: 'exemplo/mobile-app', title: 'Tela de extrato com filtros', url: 'https://github.com/exemplo/mobile-app/pull/233', kind: 'PullRequest', reason: 'comment', updated: t0 - 50 * MIN },
       { repo: 'exemplo/infra', title: 'v2.4.0', url: 'https://github.com/exemplo/infra', kind: 'Release', reason: 'subscribed', updated: t0 - 5 * H }] };
   VALS = { vendas: { text: '1284', num: 1284, at: t0 - 3 * MIN, from: '', hist: [620, 700, 690, 810, 905, 880, 990, 1040, 1120, 1180, 1230, 1284] },
+    'ultima-tarefa': { text: 'api-pagamentos 14:32 · Os testes passaram e o PR #42 está aberto.', at: t0 - 6 * MIN, from: '' },
     deploy: { text: 'v2.4.0 em produção', at: t0 - 40 * MIN, from: '' } };
 }
 function services() {
@@ -1136,7 +1152,8 @@ const WIDGETS = {
   agenda: { name: 'Agenda', sizes: ['s', 'm', 'l'], def: 'l', html: () => `<div class="card grow agc"><div class="hd tap" id="agHead" role="button" tabindex="0" style="color:var(--blue)">AGENDA <small>semana</small><span class="more">›</span></div><div class="list ag" id="agenda"></div><div class="legend" id="legend"></div></div>` },
   approvals: { name: 'Autorizações', sizes: ['m'], def: 'm', fixed: true, html: () => `<div id="approval"></div>` },
   services: { name: 'Serviços', sizes: ['m'], def: 'm', html: () => `<div class="card svc tap" id="svc" role="button" tabindex="0" hidden><span class="svh">SERVIÇOS</span><div class="svlist" id="svlist"></div><small id="svsum"></small></div>` },
-  sessions: { name: 'Sessões de IA', sizes: ['s', 'm', 'l'], def: 'l', html: () => `<div class="card grow"><div class="hd" style="color:var(--claude);margin-bottom:2px;min-height:26px">SESSÕES<span id="jump" class="jumpw"></span></div><div class="ssum" id="sum"></div><div class="list" id="sessions"></div></div>` },
+  sessions: { name: 'Sessões de IA', sizes: ['s', 'm', 'l'], def: 'l', multi: true, fields: [{ key: 'title', label: 'Título (opcional)', ph: 'Clientes' }, { key: 'projects', label: 'Só estes projetos (opcional; * e ! para tirar)', ph: 'api-*, app-receitas, !teste-*' }, { key: 'tools', label: 'Só estes provedores (opcional)', ph: 'claude, codex' }, { key: 'pcs', label: 'Só estes computadores (opcional)', ph: 'Mac mini' }],
+    html: () => `<div class="card grow"><div class="hd" style="color:var(--claude);margin-bottom:2px;min-height:26px"><span class="sst">SESSÕES</span><span class="jumpw"></span></div><div class="ssum"></div><div class="list ssl"></div></div>` },
   limits: { name: 'Limites de uso', sizes: ['m'], def: 'm', html: () => `<div class="card"><div class="hd">LIMITES <button class="info" data-info="limits" aria-label="Como ler os limites"><i data-lucide="info"></i></button><small style="margin-left:auto" id="upd"></small></div><div class="brand" id="brand"></div><div class="lim" id="limits"></div><div class="limleg"><i class="u"></i>usado <i class="t"></i>tempo da janela que já passou</div></div>` },
   computers: { name: 'Computadores', sizes: ['m', 'l'], def: 'l', html: () => `<div class="pcs" id="pcs"></div>` },
   'gh-reviews': { name: 'GitHub · revisões', sizes: ['s', 'm', 'l'], def: 'm', fields: [REPOS_F], html: () => ghHTML('reviews') },
@@ -1311,6 +1328,7 @@ function wcfgSheet(id) {
   return { html: `<div class="who">Editando a tela</div><h3>${esc(W.name)}</h3><p class="lead">${esc(WDESC[it.type] || '')}</p>
     ${W.fields.map(x => `<label class="fl">${esc(x.label)}<input id="wf-${x.key}" maxlength="200" value="${esc(c[x.key] || '')}" placeholder="${esc(x.ph || '')}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>`).join('')}
     ${it.type === 'value' ? '<p class="note">No computador: <code>mirante push NOME 42</code>. Números ganham um gráfico pequeno; textos aparecem como estão.</p>' : ''}
+    ${it.type === 'sessions' ? '<p class="note">Separe com vírgula. <code>api-*</code> pega todos que começam com api-; <code>!teste-*</code> tira. Provedores: claude, codex, gemini, copilot, cursor. Vazio mostra tudo.</p>' : ''}
     ${it.type === 'zones' ? '<p class="note">O fuso é o nome IANA, como <code>Europe/Lisbon</code>, <code>America/New_York</code> ou <code>Asia/Tokyo</code>.</p>' : ''}
     ${it.type === 'status' ? '<p class="note">Disponíveis: anthropic, openai, github, cloudflare, vercel, supabase, npm.</p>' : ''}
     ${it.type.startsWith('gh-') ? '<p class="note">Vazio mostra todos os repositórios. Separe com vírgula; <code>dono/*</code> pega todos de um dono.</p>' : ''}
