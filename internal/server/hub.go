@@ -27,7 +27,7 @@ type machine struct {
 
 type pending struct {
 	view   ApprovalView
-	answer chan string
+	answer chan model.ApprovalAnswer
 }
 
 // ApprovalView is one permission request as the iPad sees it.
@@ -44,6 +44,7 @@ type ApprovalView struct {
 	Cmd       string          `json:"cmd"`
 	Input     json.RawMessage `json:"input"`
 	Said      string          `json:"said"`
+	Always    []string        `json:"always,omitempty"` // "always allow" choices offered by the AI tool
 	CreatedAt int64           `json:"createdAt"`
 	ExpiresAt int64           `json:"expiresAt"`
 }
@@ -271,7 +272,7 @@ func summary(tool string, in json.RawMessage) (kind, cmd string) {
 }
 
 // ask shows a request on the iPad and waits for the answer, the timeout or the hook going away.
-func (h *Hub) ask(ctx context.Context, machineID string, req model.ApprovalRequest) string {
+func (h *Hub) ask(ctx context.Context, machineID string, req model.ApprovalRequest) model.ApprovalAnswer {
 	timeout := h.cfg.ApprovalTimeoutSec
 	if req.TimeoutSec > 0 && req.TimeoutSec < timeout {
 		timeout = req.TimeoutSec
@@ -284,9 +285,9 @@ func (h *Hub) ask(ctx context.Context, machineID string, req model.ApprovalReque
 	}
 	h.mu.Lock()
 	m := h.machines[machineID]
-	p := &pending{answer: make(chan string, 1), view: ApprovalView{
+	p := &pending{answer: make(chan model.ApprovalAnswer, 1), view: ApprovalView{
 		ID: randToken(10), Tool: req.Tool, App: app, Machine: m.cfg.Name, MachineID: machineID, Session: req.Session,
-		Project: filepath.Base(req.Cwd), Cwd: req.Cwd, Kind: kind, Cmd: cmd, Input: req.Input, Said: req.Said,
+		Project: filepath.Base(req.Cwd), Cwd: req.Cwd, Kind: kind, Cmd: cmd, Input: req.Input, Said: req.Said, Always: req.Always,
 		CreatedAt: now.UnixMilli(), ExpiresAt: now.Add(time.Duration(timeout) * time.Second).UnixMilli(),
 	}}
 	h.approvals[p.view.ID] = p
@@ -304,13 +305,21 @@ func (h *Hub) ask(ctx context.Context, machineID string, req model.ApprovalReque
 	case d := <-p.answer:
 		return d
 	case <-t.C:
-		return ""
+		return model.ApprovalAnswer{}
 	case <-ctx.Done():
-		return ""
+		return model.ApprovalAnswer{}
 	}
 }
 
-func (h *Hub) decide(id, decision string) bool {
+// offersAlways tells whether the pending request offered "always allow" choice n (1-based).
+func (h *Hub) offersAlways(id string, n int) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	p := h.approvals[id]
+	return p != nil && n >= 1 && n <= len(p.view.Always)
+}
+
+func (h *Hub) decide(id string, ans model.ApprovalAnswer) bool {
 	h.mu.Lock()
 	p := h.approvals[id]
 	h.mu.Unlock()
@@ -318,7 +327,7 @@ func (h *Hub) decide(id, decision string) bool {
 		return false
 	}
 	select {
-	case p.answer <- decision:
+	case p.answer <- ans:
 		return true
 	default:
 		return false

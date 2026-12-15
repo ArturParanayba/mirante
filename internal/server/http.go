@@ -358,7 +358,7 @@ func (s *srv) stream(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *srv) decide(w http.ResponseWriter, r *http.Request) {
-	var in struct{ Decision string }
+	var in model.ApprovalAnswer
 	if !readJSON(w, r, 1024, &in) {
 		return
 	}
@@ -366,7 +366,11 @@ func (s *srv) decide(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "decisão inválida")
 		return
 	}
-	if !s.h.decide(r.PathValue("id"), in.Decision) {
+	if in.Always != 0 && (in.Decision != "allow" || !s.h.offersAlways(r.PathValue("id"), in.Always)) {
+		fail(w, 400, "essa opção de sempre permitir não foi oferecida")
+		return
+	}
+	if !s.h.decide(r.PathValue("id"), in) {
 		fail(w, 410, "esse pedido já foi respondido ou expirou")
 		return
 	}
@@ -654,6 +658,11 @@ func (s *srv) approval(w http.ResponseWriter, r *http.Request) {
 	if len(req.Said) > 2000 {
 		req.Said = req.Said[:2000] + "…"
 	}
-	d := s.h.ask(r.Context(), agentID(r), req)
-	writeJSON(w, 200, model.ApprovalAnswer{Decision: d})
+	if len(req.Always) > 6 {
+		req.Always = req.Always[:6]
+	}
+	for i, a := range req.Always {
+		req.Always[i] = clip(a, 300)
+	}
+	writeJSON(w, 200, s.h.ask(r.Context(), agentID(r), req))
 }

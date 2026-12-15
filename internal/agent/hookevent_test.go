@@ -1,6 +1,10 @@
 package agent
 
-import "testing"
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
 
 func TestNormalize(t *testing.T) {
 	cases := []struct {
@@ -28,5 +32,25 @@ func TestNormalize(t *testing.T) {
 	}
 	if ev, _ := normalize("cursor", map[string]any{"conversation_id": "d", "hook_event_name": "stop", "workspace_roots": []any{"/w"}}); ev.Cwd != "/w" {
 		t.Errorf("cwd do Cursor: %q", ev.Cwd)
+	}
+}
+
+func TestAlwaysChoices(t *testing.T) {
+	in := []json.RawMessage{
+		json.RawMessage(`{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"npm run test:*"}],"behavior":"allow","destination":"localSettings"}`),
+		json.RawMessage(`{"type":"setMode","mode":"bypassPermissions","destination":"session"}`),
+		json.RawMessage(`{"type":"removeRules","rules":[{"toolName":"Bash"}],"behavior":"deny","destination":"userSettings"}`),
+		json.RawMessage(`{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"rm -rf /"}],"behavior":"deny","destination":"session"}`),
+		json.RawMessage(`{"type":"setMode","mode":"acceptEdits","destination":"session"}`),
+		json.RawMessage(`{"type":"addDirectories","directories":["/tmp/x"],"destination":"lugarNenhum"}`),
+		json.RawMessage(`não é json`),
+	}
+	raw, labels := alwaysChoices(in)
+	want := []string{"Bash(npm run test:*) · neste projeto, neste computador", "Aceitar todas as edições · nesta sessão"}
+	if len(raw) != 2 || strings.Join(labels, "|") != strings.Join(want, "|") {
+		t.Fatalf("escolhas erradas: %q", labels)
+	}
+	if string(raw[0]) != string(in[0]) || string(raw[1]) != string(in[4]) {
+		t.Fatal("a regra devolvida tem de ser a sugestão do Claude Code, sem mudança")
 	}
 }

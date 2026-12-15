@@ -17,8 +17,12 @@ Por isso, o desenho parte de cinco regras:
    aleatória, exige a chave de uso único do link, recusa outros endereços (`Host`) e outras origens, e fecha depois
    de 30 minutos sem uso. Ela também não cria botões de comando, e mostra a mudança exata antes de gravar ganchos
    nos arquivos das ferramentas de IA.
-4. **Autorizações são de uso único.** O painel responde "permitir uma vez" ou "negar"; nunca grava uma regra
-   de "sempre permitir". Sem resposta dentro do prazo, o pedido volta para o terminal.
+4. **O tablet não inventa regras de permissão.** O painel responde "permitir uma vez", "negar" ou "sempre
+   permitir", e o "sempre permitir" só aceita uma das regras que o próprio Claude Code sugeriu para aquele pedido
+   (as mesmas do "Sim, e não perguntar de novo" do terminal). As sugestões ficam no gancho, no computador; o tablet
+   escolhe pelo número, e o servidor recusa um número que não foi oferecido. Sugestões que ampliam demais o acesso
+   (trocar o modo de permissão, apagar ou substituir regras) nunca aparecem no tablet. Sem resposta dentro do prazo,
+   o pedido volta para o terminal.
 5. **Internet só se você abrir.** Por padrão o painel só existe no Tailscale ou na rede de casa. Com "Abrir para a
    internet" (Tailscale Funnel), quem não tem um tablet pareado só vê a tela de pareamento; um código só pareia pela
    internet se foi gerado para isso; um tablet removido perde o acesso em segundos; e dá para deixar a internet só

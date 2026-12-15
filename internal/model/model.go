@@ -227,10 +227,14 @@ type ApprovalRequest struct {
 	Input      json.RawMessage `json:"input"`
 	Said       string          `json:"said"`
 	TimeoutSec int             `json:"timeoutSec"`
+	// Always describes the "always allow" choices the AI tool itself offered (its own permission suggestions);
+	// they stay with the hook on the computer, the tablet only picks one by number.
+	Always []string `json:"always,omitempty"`
 }
 
 type ApprovalAnswer struct {
-	Decision string `json:"decision"` // allow | deny | "" (no answer: ask in the terminal)
+	Decision string `json:"decision"`         // allow | deny | "" (no answer: ask in the terminal)
+	Always   int    `json:"always,omitempty"` // with allow: 1-based choice in ApprovalRequest.Always
 }
 
 // Command goes from the server to an agent.

@@ -51,7 +51,8 @@ let APPROVALS = [
   { tool: 'claude', app: 'Claude Code', proj: 'api-pagamentos', pc: 'servidor', kind: 'Bash', cwd: '~/code/api-pagamentos', left: 90,
     cmd: 'npm run test -- --filter fila && npm run lint',
     input: { command: 'npm run test -- --filter fila && npm run lint', description: 'Roda os testes da fila e o lint', timeout: 120000 },
-    said: 'Ajustei o consumidor da fila para reprocessar mensagens com backoff exponencial e limite de 5 tentativas. Vou rodar os testes da fila e o lint antes de abrir o PR.' }
+    said: 'Ajustei o consumidor da fila para reprocessar mensagens com backoff exponencial e limite de 5 tentativas. Vou rodar os testes da fila e o lint antes de abrir o PR.',
+    always: ['Bash(npm run test:*) · neste projeto, neste computador'] }
 ];
 APPROVALS.forEach((a, i) => { a.id = 'a' + i; a.session = a.proj; });
 const LATER = { tool: 'codex', app: 'Codex', proj: 'infra-terraform', pc: 'Mac mini', kind: 'Comando', cwd: '~/code/infra-terraform', left: 120,
@@ -202,12 +203,15 @@ function approval() {
   box.innerHTML = `<div class="who">${ICON[a.tool]}<b>${esc(a.app)}</b><span class="chip">${esc(a.pc)}</span><span>${esc(a.proj)}</span>
       <span style="margin-left:auto">${APPROVALS.length > 1 ? `<span class="chip">1 de ${APPROVALS.length}</span>` : ''}<span class="more" style="margin-left:8px">›</span></span></div>
     <h3>${esc(a.kind)}</h3><div class="cmd">${esc(a.cmd)}</div>
+    ${(a.always || []).length ? `<small class="alw">Sempre permitir grava: ${esc(a.always[0])}${a.always.length > 1 ? ` (e mais ${a.always.length - 1} opç${a.always.length > 2 ? 'ões' : 'ão'})` : ''}</small>` : ''}
     <div class="foot"><small class="num cd">${countdown(a)}</small>
-      <button class="btn deny" data-dec="0">Negar</button><button class="btn allow" data-dec="1">Permitir</button></div>`;
+      <button class="btn deny" data-dec="0">Negar</button>${(a.always || []).length ? `<button class="btn ghost" data-alw="${a.always.length > 1 ? 'pick' : '1'}">Sempre permitir</button>` : ''}<button class="btn allow" data-dec="1">Permitir</button></div>`;
 }
-function decide(ok, idx = 0) {
+function decide(ok, idx = 0, always = 0) {
   const [a] = APPROVALS.splice(idx, 1); if (!a) return;
-  if (!DEMO) send('POST', 'api/approvals/' + encodeURIComponent(a.id), { decision: ok ? 'allow' : 'deny' });
+  if (!DEMO) send('POST', 'api/approvals/' + encodeURIComponent(a.id), always ? { decision: 'allow', always } : { decision: ok ? 'allow' : 'deny' });
+  if (always) { const s = SESSIONS.find(x => x.proj === a.proj); if (s) { s.st = 'work'; s.since = 0; }
+    toast(`Sempre permitido · ${(a.always || [])[always - 1] || a.app}`); if (cur && cur.kind === 'approval') { if (APPROVALS.length) cur.arg = 0; else closeSheet(); } render(); return; }
   const s = SESSIONS.find(x => x.proj === a.proj);
   if (s) { s.st = ok ? 'work' : 'done'; s.since = 0; }
   toast(`${ok ? 'Permitido' : 'Negado'} · ${a.app} em ${a.pc}`);
@@ -349,6 +353,8 @@ function apSheet(i) {
     <div class="cmd">${esc(a.cmd)}</div>
     <div class="foot"><button class="btn ghost" data-ss="${esc(a.session)}">Ver sessão</button><span style="margin-right:auto"></span>
       <button class="btn deny" data-dec="0" data-i="${i}">Negar</button><button class="btn allow" data-dec="1" data-i="${i}">Permitir uma vez</button></div>
+    ${(a.always || []).length ? `<h5>SEMPRE PERMITIR</h5><div class="alws">${a.always.map((l, k) => `<button class="btn ghost" data-alw="${k + 1}" data-i="${i}"><b>Sempre permitir</b><small>${esc(l)}</small></button>`).join('')}</div>
+      <p class="note">Grava a regra que o ${esc(a.app)} sugeriu, como "Sim, e não perguntar de novo" no terminal. Para desfazer, use /permissions no ${esc(a.app)}.</p>` : ''}
     <h5>O QUE ${esc(toolOf(a.tool).short.toUpperCase())} ESTAVA FAZENDO</h5><div class="msg">${esc(a.said)}</div>
     <div class="grid2" style="margin-top:14px"><div class="box"><dl class="kv"><dt>Ferramenta</dt><dd>${esc(a.kind)}</dd><dt>Pasta</dt><dd>${esc(a.cwd)}</dd><dt>Computador</dt><dd>${esc(a.pc)}</dd></dl></div>
       <div class="box"><h5 style="margin-top:0">PEDIDO COMPLETO</h5><pre class="cmd" style="font-size:13px">${esc(JSON.stringify(a.input, null, 2))}</pre></div></div>
@@ -1396,8 +1402,9 @@ document.addEventListener('contextmenu', e => { if (editSpot(e.target)) e.preven
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-pmset],[data-pmv],[data-dyweek],[data-favt],[data-pgstep],[data-pglist],[data-stx],[data-pm],[data-nt],[data-ntclr],[data-mu],[data-gh],[data-ghopen],[data-focus],[data-set],[data-sv],#svc,[data-svopen],[data-test],[data-nightnow],#wx,[data-info],[data-dec],[data-close],[data-ss],[data-ap],[data-lim],[data-pc],[data-ev],[data-tile],[data-tab],[data-add],[data-del],[data-fire],[data-go],[data-meet],[data-tc],[data-mv],[data-tv],[data-tf],[data-otr],#agHead,#approval.ap');
+  const t = e.target.closest('[data-alw],[data-pmset],[data-pmv],[data-dyweek],[data-favt],[data-pgstep],[data-pglist],[data-stx],[data-pm],[data-nt],[data-ntclr],[data-mu],[data-gh],[data-ghopen],[data-focus],[data-set],[data-sv],#svc,[data-svopen],[data-test],[data-nightnow],#wx,[data-info],[data-dec],[data-close],[data-ss],[data-ap],[data-lim],[data-pc],[data-ev],[data-tile],[data-tab],[data-add],[data-del],[data-fire],[data-go],[data-meet],[data-tc],[data-mv],[data-tv],[data-tf],[data-otr],#agHead,#approval.ap');
   if (!t) { if (e.target.id === 'modal') closeSheet(); return; }
+  if (t.dataset.alw) { e.stopPropagation(); const i = +(t.dataset.i || 0); if (t.dataset.alw === 'pick') return openSheet('approval', i); return decide(true, i, +t.dataset.alw); }
   if (t.dataset.dec !== undefined) { e.stopPropagation(); decide(t.dataset.dec === '1', +(t.dataset.i || 0)); return; }
   if (t.dataset.close !== undefined) return closeSheet();
   if (t.dataset.focus) { e.stopPropagation(); closeSheet(); return focus(t.dataset.focus); }
@@ -1498,7 +1505,7 @@ function apply(s) {
   ACC = s.calendars.map(c => ({ id: c.name, c: c.color }));
   EVENTS = s.events.map(e => ({ id: e.id, s: new Date(T(e.start)), e: new Date(T(e.end)), n: e.title || '(sem título)', acc: e.cal, where: e.where || '', link: e.link || '', people: e.people || [], desc: e.desc || '' }));
   APPROVALS = s.approvals.map(a => ({ id: a.id, tool: a.tool, app: a.app, proj: a.project, pc: a.machine, kind: a.kind, cwd: a.cwd, cmd: a.cmd, input: a.input,
-    said: a.said || '—', session: a.session, exp: T(a.expiresAt), left: Math.max(0, Math.round((T(a.expiresAt) - now) / 1000)) }));
+    said: a.said || '—', session: a.session, always: a.always || [], exp: T(a.expiresAt), left: Math.max(0, Math.round((T(a.expiresAt) - now) / 1000)) }));
   SESSIONS = s.sessions.map(x => ({ id: x.id, tool: x.tool, proj: x.project, title: x.title || '', pc: x.machine, st: x.status, since: Math.max(0, now - T(x.lastAt)),
     start: x.startedAt ? Math.max(0, now - T(x.startedAt)) : 0, model: x.model || '—', tok: fmtTok(x.tokens), ctx: [Math.round((x.ctxUsed || 0) / 1000), Math.round((x.ctxMax || 0) / 1000)],
     branch: x.branch || '—', cwd: x.cwd, msg: x.lastMsg || '', where: x.where || '', question: x.question || '', options: x.options || [], tools: (x.tools || []).map(u => [Math.max(0, Math.round((now - T(u.at)) / MIN)), u.name, u.detail || '']) }));
