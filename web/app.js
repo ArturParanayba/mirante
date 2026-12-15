@@ -296,8 +296,10 @@ function pcs() {
 let cur = null;                                               // {kind, arg}
 function openSheet(kind, arg) { cur = { kind, arg }; $('modal').classList.add('open'); sheet(); $('sheet').scrollTop = 0; }
 function closeSheet() { cur = null; $('modal').classList.remove('open'); }
+// someone typing in the sheet: redrawing it would replace the field, and the iPad hides the keyboard
+const typingIn = el => { const a = document.activeElement; return !!a && el.contains(a) && a.matches('input, textarea, select, [contenteditable]'); };
 function sheet() {
-  if (!cur) return;
+  if (!cur || typingIn($('sheet'))) return;
   const el = $('sheet'), top = el.scrollTop, B = { event: evSheet, week: weekSheet, approval: apSheet, session: ssSheet, limit: limSheet, pc: pcSheet, tile: tileSheet, add: addSheet, meet: meetSheet, tcard: tcSheet, info: infoSheet, wx: wxSheet, svc: svSheet, svall: svAllSheet, set: setSheet, lpage: lpageSheet, wadd: waddSheet, tpl: tplSheet, wcfg: wcfgSheet, gh: ghSheet, stx: stxSheet, pglist: pgListSheet, pmset: pmSheet }[cur.kind];
   const out = B(cur.arg); if (!out) { closeSheet(); return; }
   el.innerHTML = `<button class="x" data-close aria-label="Fechar">×</button>` + out.html;
@@ -1069,7 +1071,7 @@ function remind() {                                            // every second: 
 
 /* ---------- night mode: a dim clock when nobody is looking ---------- */
 let lastTouch = Date.now(), NIGHT = false, nightForce = false;
-document.addEventListener('pointerdown', () => { lastTouch = Date.now(); }, { capture: true, passive: true });
+['pointerdown', 'keydown', 'input'].forEach(n => document.addEventListener(n, () => { lastTouch = Date.now(); }, { capture: true, passive: true }));
 const mins = s => { const [h, m] = String(s).split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 function inNightWindow() {
   const d = new Date(), n = d.getHours() * 60 + d.getMinutes(), a = mins(PREF.nFrom), b = mins(PREF.nTo);
@@ -1081,7 +1083,7 @@ function setNight(on) {
   if (on) { closeSheet(); nightTick(true); }
 }
 function nightWanted() {
-  if (APPROVALS.length || MEET.on) return false;
+  if (APPROVALS.length || MEET.on || typingIn(document.body)) return false;
   if (nightForce) return true;
   if (!PREF.night) return false;
   const idle = Date.now() - lastTouch;
