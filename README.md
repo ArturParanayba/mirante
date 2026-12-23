@@ -49,7 +49,8 @@ quer ver (Mac ou Linux) e um tablet com Safari (iPad) ou Chrome (Android). O Tai
 - **De qualquer lugar:** pelo Tailscale ou, se quiser, pela internet sem VPN (Funnel), com pareamento protegido e
   remoção de tablets. Atualiza pela própria página de configuração.
 - **Mais widgets:** status de Anthropic, OpenAI, GitHub e outros (com aviso quando caem), pomodoro, notas,
-  a música que está tocando no Mac (com os controles) e relógios de outras cidades.
+  a música que está tocando no Mac (com os controles), a bateria do mouse, do teclado e do fone sem fio e relógios
+  de outras cidades.
 
 Toque em qualquer card para ver os detalhes. O som só sai depois de um toque na tela (regra do navegador); em
 os ajustes do tablet (ícone no topo) → **Testar som** dá para conferir o volume.

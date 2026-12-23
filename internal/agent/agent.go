@@ -22,21 +22,22 @@ import (
 var Version = "dev"
 
 type Agent struct {
-	cfg      *Config
-	http     *http.Client
-	poll     *http.Client
-	met      *metrics
-	claude   *claudeReader
-	meet     meetingWatch
-	mu       sync.Mutex
-	limits   map[string][]model.Limit
-	codex    []model.Session
-	codexAt  time.Time
-	apps     []string
-	appsAt   time.Time
-	services []model.Service
-	github   *model.GitHub
-	music    *model.Music
+	cfg       *Config
+	http      *http.Client
+	poll      *http.Client
+	met       *metrics
+	claude    *claudeReader
+	meet      meetingWatch
+	mu        sync.Mutex
+	limits    map[string][]model.Limit
+	codex     []model.Session
+	codexAt   time.Time
+	apps      []string
+	appsAt    time.Time
+	services  []model.Service
+	github    *model.GitHub
+	music     *model.Music
+	batteries []model.Battery
 }
 
 func Run(ctx context.Context) error {
@@ -64,6 +65,7 @@ func Run(ctx context.Context) error {
 	go a.servicesLoop(ctx)
 	go a.githubLoop(ctx)
 	go a.musicLoop(ctx)
+	go a.batteryLoop(ctx)
 	go checkPerms(ctx)
 	t := time.NewTicker(2 * time.Second)
 	defer t.Stop()
@@ -126,6 +128,7 @@ func (a *Agent) report(ctx context.Context) model.Report {
 	r.Services = a.services
 	r.GitHub = a.github
 	r.Music = a.music
+	r.Batteries = a.batteries
 	a.mu.Unlock()
 	if runtime.GOOS == "darwin" {
 		r.Meeting = a.meet.read(ctx)

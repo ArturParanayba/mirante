@@ -754,7 +754,7 @@ function values() {
 }
 
 /* ---------- status pages, pomodoro, notes, music, world clocks ---------- */
-let EXT = [], NOTES = {}, MUSIC = null;
+let EXT = [], NOTES = {}, MUSIC = null, BATS = [];
 const ST_T = { ok: ['var(--green)', 'no ar'], minor: ['var(--amber)', 'instável'], major: ['var(--red)', 'com problema'], maint: ['var(--blue)', 'manutenção'], off: ['var(--dim)', 'sem leitura'] };
 const IMPACT = { none: 'sem impacto', minor: 'pequeno', major: 'grande', critical: 'crítico', maintenance: 'manutenção' };
 const INC_ST = { investigating: 'investigando', identified: 'causa encontrada', monitoring: 'monitorando', resolved: 'resolvido', postmortem: 'análise publicada' };
@@ -929,7 +929,42 @@ if (DEMO) {
     { id: 'openai', name: 'OpenAI', url: 'https://status.openai.com', state: 'minor', desc: 'Partially Degraded Service', incidents: [{ name: 'Lentidão na API de respostas', impact: 'minor', status: 'monitoring', updated: t0 - 22 * MIN }], comps: ['Responses API'], at: t0 - MIN },
     { id: 'github', name: 'GitHub', url: 'https://www.githubstatus.com', state: 'ok', desc: 'All Systems Operational', incidents: [], comps: [], at: t0 - MIN }];
   MUSIC = { app: 'Spotify', pc: 'Mac mini', state: 'playing', track: 'Faixa de exemplo', artist: 'Banda de exemplo', album: 'Álbum', art: '', pos: 74, dur: 214, at: t0 };
+  BATS = [{ name: 'Mouse sem fio', kind: 'mouse', level: 64, pc: 'Mac mini' }, { name: 'Teclado', kind: 'keyboard', level: 18, pc: 'Mac mini' },
+    { name: 'Fones', kind: 'headset', level: 79, parts: [{ name: 'E', level: 82 }, { name: 'D', level: 79 }, { name: 'estojo', level: 45, charging: true }], pc: 'Mac mini' },
+    { name: 'Controle', kind: 'gamepad', level: 32, charging: true, pc: 'servidor' }];
   NOTES = { 'w-notes': { items: [{ t: 'Revisar o PR do checkout' }, { t: 'Responder o e-mail do cliente', done: true }, { t: 'Subir a versão 2.4' }], at: t0 } };
+}
+
+/* ---------- battery of the wireless peripherals ---------- */
+const BAT_ICON = { mouse: 'mouse', keyboard: 'keyboard', trackpad: 'touchpad', headset: 'headphones', gamepad: 'gamepad-2', speaker: 'speaker', pen: 'pencil', watch: 'watch', phone: 'smartphone' };
+const batLow = b => b.low || 20;
+const batColor = b => b.charging ? 'var(--green)' : b.level <= batLow(b) ? 'var(--red)' : b.level <= batLow(b) + 15 ? 'var(--amber)' : 'var(--green)';
+function batteries() {
+  const pcsN = new Set(BATS.map(b => b.pc)).size, out = b => !b.charging && b.level <= batLow(b);
+  const list = BATS.slice().sort((a, b) => out(b) - out(a) || a.name.localeCompare(b.name));   // what needs charging first
+  const html = list.length ? list.map(b => {
+    const sub = [(b.parts || []).map(p => `${p.name} ${p.level}%${p.charging ? ' (carregando)' : ''}`).join(' · '), b.charging ? 'carregando' : out(b) ? 'hora de carregar' : '', pcsN > 1 ? b.pc : ''].filter(Boolean).join(' · ');
+    return `<div class="pbr" style="--b:${batColor(b)}"><i data-lucide="${BAT_ICON[b.kind] || 'bluetooth'}"></i><span class="pbn"><b>${esc(b.name)}${b.charging ? '<i data-lucide="zap"></i>' : ''}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>
+      <span class="pbb"><i style="width:${b.level}%"></i></span><b class="pbv num">${b.level}%</b></div>`;
+  }).join('') : '<div class="empty">Nenhum periférico sem fio com bateria ligado agora.</div>';
+  let fresh = false;
+  document.querySelectorAll('.wg[data-type=batteries] .pbl').forEach(l => { if (l.dataset.k !== html) { l.dataset.k = html; l.innerHTML = html; fresh = true; } });
+  if (fresh) icons();
+}
+// warns once at the low level and once at half of it; charging (or a new battery) starts over. The warnings given are
+// kept in the tablet, so a reload does not repeat them.
+const BAT_SLOT = 'mirante.bat.v1';
+let batSaid = (() => { try { return JSON.parse(localStorage.getItem(BAT_SLOT)) || {}; } catch (e) { return {}; } })();
+function batteryWarn() {
+  if (NIGHT || !LAYOUT.pages.some(p => (p.cols || []).some(c => c.items.some(w => w.type === 'batteries')))) return;
+  const before = JSON.stringify(batSaid);
+  BATS.forEach(b => {
+    const k = b.machine + '/' + b.name, low = batLow(b), step = b.charging || b.level > low ? 0 : b.level > low / 2 ? 1 : 2;
+    if (step > (batSaid[k] || 0)) { batSaid[k] = step; if (PREF.sndBat) play('bat'); toast(`Bateria fraca: ${b.name} com ${b.level}%`); }
+    else if (b.charging || b.level > low + 5) delete batSaid[k];
+  });
+  const after = JSON.stringify(batSaid);
+  if (after !== before) try { localStorage.setItem(BAT_SLOT, after); } catch (e) {}
 }
 
 /* ---------- services: Docker, CI and the sites the server checks ---------- */
@@ -997,7 +1032,7 @@ function svSheet(key) {
 
 /* ---------- sounds, flash and preferences (kept on this tablet) ---------- */
 const PREFS_SLOT = 'mirante.prefs.v1';
-const PREF = Object.assign({ snd: true, sndDone: true, sndMeet: true, sndSvc: true, sndGh: true, night: true, nFrom: '22:00', nTo: '07:00', idle: 0 }, (() => { try { return JSON.parse(localStorage.getItem(PREFS_SLOT) || '{}'); } catch (e) { return {}; } })());
+const PREF = Object.assign({ snd: true, sndDone: true, sndMeet: true, sndSvc: true, sndGh: true, sndBat: true, night: true, nFrom: '22:00', nTo: '07:00', idle: 0 }, (() => { try { return JSON.parse(localStorage.getItem(PREFS_SLOT) || '{}'); } catch (e) { return {}; } })());
 const savePref = () => { try { localStorage.setItem(PREFS_SLOT, JSON.stringify(PREF)); } catch (e) {} };
 let actx = null;
 // iOS: sound from a page needs a real gesture (touchend/click; pointerdown on touch does not count), and Web Audio
@@ -1019,6 +1054,7 @@ const SOUNDS = {
   done: [[659.25, 0, .35, .12], [987.77, .12, .5, .1]],
   meet: [[523.25, 0, .55, .16], [659.25, .18, .55, .14], [783.99, .36, .8, .13]],
   down: [[493.88, 0, .35, .2], [369.99, .22, .7, .2]],
+  bat: [[659.25, 0, .3, .13], [523.25, .16, .5, .13]],
   gh: [[587.33, 0, .3, .13], [783.99, .11, .3, .12], [1174.66, .22, .5, .1]]
 };
 function play(name) {
@@ -1057,6 +1093,7 @@ function notify() {                                            // compares the n
     prevSvc.set(s.key, s.state);
   });
   EXT.forEach(x => { const p = prevExt.get(x.id); if (primed && p === 'ok' && (x.state === 'minor' || x.state === 'major')) { if (PREF.sndSvc) play('down'); toast(`${x.name}: ${x.incidents.length ? x.incidents[0].name : ST_T[x.state][1]}`); } prevExt.set(x.id, x.state); });
+  batteryWarn();
   if (GH && GH.login) {
     const onScreen = LAYOUT.pages.some(p => (p.cols || []).some(c => c.items.some(w => w.type === 'gh-reviews')));
     GH.reviews.forEach(it => { if (!seenRev.has(it.url)) { seenRev.add(it.url); if (ghPrimed && onScreen) { if (PREF.sndGh) play('gh'); toast(`PR para revisar: ${it.repo.split('/')[1]} #${it.number} · ${it.title}`); } } });
@@ -1133,6 +1170,7 @@ function setSheet() {
       ${ck('sndMeet', 'Reunião começando', '2 minutos antes de cada compromisso')}
       ${ck('sndSvc', 'Serviço com problema', 'quando um site, o CI, um container ou um serviço externo (Status externo) cai')}
       ${ck('sndGh', 'PR para revisar', 'quando pedem a sua revisão no GitHub (com o widget na tela)')}
+      ${ck('sndBat', 'Bateria fraca', 'quando um periférico chega a 20% e a 10% (com o widget Baterias na tela)')}
       <div class="foot" style="margin:6px 0 0"><small>O tablet só toca som depois de um toque na tela, e não toca com o Mirante fechado ou a tela bloqueada.</small><button class="btn ghost" data-test>Testar som</button></div></div>
     <h5>MODO NOITE</h5><div class="box prefs">
       ${ck('night', 'Relógio escuro à noite', 'some sozinho com pedido de autorização, reunião ou um toque')}
@@ -1178,11 +1216,12 @@ const WIDGETS = {
     html: () => `<div class="card pomo"><div class="hd pmh">POMODORO<small class="pmr"></small><button class="pmset" data-pmset aria-label="Ajustar o pomodoro">ajustar</button></div><button class="pmt num" data-pmset aria-label="Ajustar o pomodoro">25:00</button><div class="pmbar"><i></i></div><div class="pmb"></div></div>` },
   notes: { name: 'Notas', sizes: ['s', 'm', 'l'], def: 'm', multi: true, fields: [{ key: 'title', label: 'Título (opcional)', ph: 'Hoje' }],
     html: () => `<div class="card grow nts"><div class="hd ntt"></div><div class="list ntl"></div><form class="ntf"><input class="nti" maxlength="200" placeholder="Adicionar…" enterkeyhint="done" autocomplete="off"><button type="button" class="ntclr" data-ntclr>Limpar feitos</button></form></div>` },
+  batteries: { name: 'Baterias', sizes: ['s', 'm'], def: 'm', html: () => `<div class="card pbs"><div class="hd" style="color:var(--green)">BATERIAS</div><div class="pbl"></div></div>` },
   music: { name: 'Música tocando', sizes: ['s', 'm'], def: 'm', html: () => `<div class="card mus"><div class="msb"></div></div>` },
   zones: { name: 'Relógios do mundo', sizes: ['s', 'm'], def: 's', multi: true, fields: [{ key: 'zones', label: 'Cidades (Nome=fuso, separadas por vírgula)', ph: 'Lisboa=Europe/Lisbon, Nova York=America/New_York', req: true }],
     html: () => `<div class="card zn"><div class="hd" style="color:var(--blue)">RELÓGIOS</div><div class="znl"></div></div>` }
 };
-const WDESC = { days: 'Os próximos dias lado a lado, com os compromissos de cada um', clock: 'Hora, data, clima e o resumo do que precisa de você', meeting: 'A reunião que está acontecendo ou a próxima, com os controles', agenda: 'Compromissos de hoje e dos próximos dias',
+const WDESC = { batteries: 'A carga do mouse, do teclado, do fone e dos outros periféricos sem fio, com aviso quando acaba', days: 'Os próximos dias lado a lado, com os compromissos de cada um', clock: 'Hora, data, clima e o resumo do que precisa de você', meeting: 'A reunião que está acontecendo ou a próxima, com os controles', agenda: 'Compromissos de hoje e dos próximos dias',
   approvals: 'Os pedidos de Permitir / Negar; sempre presente', services: 'Sites vigiados, containers e CI, em bolinhas', sessions: 'O que está trabalhando, o que terminou e o que espera você',
   limits: 'Janelas de 5 horas e semanal, com a projeção', computers: 'CPU, memória, discos e rede de cada computador',
   'gh-reviews': 'PRs esperando a sua revisão, com aviso quando chega um', 'gh-prs': 'Seus PRs abertos, com o CI e as revisões',
@@ -1470,7 +1509,7 @@ document.addEventListener('keydown', e => {
 });
 let tt;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2600); }
-function render() { status(); agenda(); days(); approval(); services(); sessions(); limits(); pcs(); weather(); github(); values(); extStatus(); notes(); music(); zones(); pomo(); if (!cur || cur.kind !== 'add') sheet(); }
+function render() { status(); agenda(); days(); approval(); services(); sessions(); limits(); pcs(); weather(); github(); values(); extStatus(); notes(); music(); batteries(); zones(); pomo(); if (!cur || cur.kind !== 'add') sheet(); }
 
 /* ---------- server connection ---------- */
 async function api(method, path, body) {
@@ -1547,6 +1586,7 @@ function apply(s) {
   VALS = {}; Object.entries(s.values || {}).forEach(([k, v]) => { VALS[k] = Object.assign({}, v, { at: T(v.at) }); });
   EXT = (s.status || []).map(x => Object.assign({}, x, { at: T(x.at), incidents: (x.incidents || []).map(i => Object.assign({}, i, { updated: T(i.updated) })), comps: x.comps || [] }));
   NOTES = s.notes || {};
+  BATS = s.batteries || [];
   MUSIC = s.music ? Object.assign({}, s.music, { at: T(s.music.at) }) : null;
   SERVICES = (s.services || []).map(x => Object.assign({}, x, { at: T(x.at), since: x.since ? T(x.since) : 0 }));
   ERRS = s.errors || [];

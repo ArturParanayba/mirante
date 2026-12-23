@@ -387,6 +387,13 @@ type Snapshot struct {
 	Favs      []string          `json:"favs"`
 	Status    []model.ExtStatus `json:"status"`
 	Music     *MusicView        `json:"music"`
+	Batteries []BatteryView     `json:"batteries"`
+}
+
+type BatteryView struct {
+	model.Battery
+	Machine string `json:"machine"`
+	PC      string `json:"pc"`
 }
 
 type MusicView struct {
@@ -415,7 +422,7 @@ func (h *Hub) snapshot() Snapshot {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	now := time.Now()
-	s := Snapshot{Now: now.UnixMilli(), App: web.Build, Sessions: []model.Session{}, Approvals: []ApprovalView{}, Limits: []LimitView{},
+	s := Snapshot{Now: now.UnixMilli(), Batteries: []BatteryView{}, App: web.Build, Sessions: []model.Session{}, Approvals: []ApprovalView{}, Limits: []LimitView{},
 		Events: h.events, Deck: []DeckView{}, Apps: []string{}, Board: h.board, Errors: []string{}, Weather: h.weather, Services: []ServiceView{}, Layout: h.layout, Values: make(map[string]Value, len(h.stored.Values))}
 	for k, v := range h.stored.Values {
 		s.Values[k] = v
@@ -471,6 +478,9 @@ func (h *Hub) snapshot() Snapshot {
 		}
 		if mu := m.rep.Music; mu != nil && (s.Music == nil || mu.State == "playing" && s.Music.State != "playing" || mu.State == s.Music.State && mu.At > s.Music.At) {
 			s.Music = &MusicView{Music: *mu, Machine: a.ID, PC: a.Name}
+		}
+		for _, b := range m.rep.Batteries {
+			s.Batteries = append(s.Batteries, BatteryView{Battery: b, Machine: a.ID, PC: a.Name})
 		}
 		if g := m.rep.GitHub; g != nil && (s.GitHub == nil || g.At > s.GitHub.At) {
 			s.GitHub = g

@@ -100,4 +100,5 @@ configuração. Pelo tablet só se mexe na arrumação; senhas e tokens de conec
 - [x] Fase 3, valor por webhook: `mirante push NOME VALOR`, com histórico e gráfico; o widget pode repetir.
 - [x] Fase 3, outros widgets: status externo (páginas de status de Anthropic, OpenAI, GitHub, Cloudflare, Vercel,
       Supabase e npm), pomodoro, notas, música tocando (Spotify ou Música, no Mac) e relógios do mundo.
+- [x] Bateria dos periféricos sem fio (Mac e Linux), com aviso em 20% e 10%.
 - [ ] Fase 4: outros conectores conforme os pedidos nas issues (gasto de API, Slack, Home Assistant…).

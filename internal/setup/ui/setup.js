@@ -227,6 +227,7 @@ const VIEWS = {
       <label style="color:var(--ink)"><input type="checkbox" id="cdocker"${a.docker === false ? '' : ' checked'}>Containers do Docker (quando o Docker está instalado)</label>
       <label style="color:var(--ink)"><input type="checkbox" id="cgh"${a.github ? ' checked' : ''}>GitHub: PRs para revisar, meus PRs, issues e notificações (para os widgets do GitHub; usa o <code>gh</code> deste computador, só leitura)</label>
       <label style="color:var(--ink)"><input type="checkbox" id="cmusic"${a.music ? ' checked' : ''}>Música tocando: o que toca no Spotify ou no Música (só no Mac; na primeira vez o Mac pede permissão de Automação)</label>
+      <label style="color:var(--ink)"><input type="checkbox" id="cbat"${a.batteries === false ? '' : ' checked'}>Bateria dos periféricos sem fio ligados a este computador (mouse, teclado, fone…; não pede permissão)</label>
       <label>Repositórios do GitHub Actions (um por linha, dono/nome; usa o <code>gh</code> deste computador)<textarea id="cci">${esc((a.ci || []).join('\n'))}</textarea></label>
       <div class="row" style="margin-top:10px"><button class="btn n" id="ghload">Ver meus repositórios</button><button class="btn go n" id="csave">Salvar</button></div><div id="ghlist" class="list"></div><p class="err"></p></div>
     <div class="card"><h3 style="margin-top:0">Serviço do coletor ${a.service.running ? pill('ok', 'rodando') : a.service.installed ? pill('bad', 'parado') : pill('', 'não instalado')}</h3>
@@ -397,7 +398,7 @@ document.addEventListener('click', async e => {
   if (d.rmcheck) return act(b, () => api('DELETE', 'checks/' + encodeURIComponent(d.rmcheck)), 'Site removido');
   if (d.svc) return act(b, () => api('POST', 'service/' + d.svc), 'Serviço ligado');
   if (b.id === 'joinbtn') return act(b, () => api('POST', 'join', { code: $('invcode').value }), 'Ligado ao servidor');
-  if (b.id === 'csave') return act(b, () => api('POST', 'collector', { docker: $('cdocker').checked, github: $('cgh').checked, music: $('cmusic').checked, ci: $('cci').value.split(/\s+/).filter(Boolean) }), 'Salvo');
+  if (b.id === 'csave') return act(b, () => api('POST', 'collector', { docker: $('cdocker').checked, github: $('cgh').checked, music: $('cmusic').checked, batteries: $('cbat').checked, ci: $('cci').value.split(/\s+/).filter(Boolean) }), 'Salvo');
   if (b.id === 'ghload') {
     const r = await act(b, () => api('GET', 'gh/repos'), '', false);
     if (r) $('ghlist').innerHTML = r.slice(0, 40).map(n => `<div class="item"><span class="grow">${esc(n)}</span><button class="btn" data-addrepo="${esc(n)}">Adicionar</button></div>`).join('');

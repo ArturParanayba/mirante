@@ -88,6 +88,7 @@ var WidgetTypes = []WidgetType{
 		{Key: "pause", Label: "Minutos de pausa", Placeholder: "5"}}},
 	{"notes", "Notas", "Uma lista de coisas para fazer, guardada no servidor", []string{"s", "m", "l"}, "m", false, false, []Field{
 		{Key: "title", Label: "Título (opcional)", Placeholder: "Hoje"}}},
+	{"batteries", "Baterias", "A carga do mouse, do teclado, do fone e dos outros periféricos sem fio, com aviso quando acaba", []string{"s", "m"}, "m", true, false, nil},
 	{"music", "Música tocando", "O que toca no Spotify ou no Música do Mac, com os controles", []string{"s", "m"}, "m", true, false, nil},
 	{"zones", "Relógios do mundo", "A hora em outras cidades", []string{"s", "m"}, "s", false, false, []Field{
 		{Key: "zones", Label: "Cidades (Nome=fuso, separadas por vírgula)", Placeholder: "Lisboa=Europe/Lisbon, Nova York=America/New_York", Required: true}}},

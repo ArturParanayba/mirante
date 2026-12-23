@@ -123,16 +123,33 @@ type Button struct {
 
 // Report is what an agent posts to the server.
 type Report struct {
-	Version  string    `json:"version"`
-	Machine  Machine   `json:"machine"`
-	Sessions []Session `json:"sessions"`
-	Limits   []Limit   `json:"limits"`
-	Meeting  *Meeting  `json:"meeting"`
-	Deck     []Button  `json:"deck"`
-	Apps     []string  `json:"apps"`
-	Services []Service `json:"services,omitempty"`
-	GitHub   *GitHub   `json:"github,omitempty"`
-	Music    *Music    `json:"music,omitempty"`
+	Version   string    `json:"version"`
+	Machine   Machine   `json:"machine"`
+	Sessions  []Session `json:"sessions"`
+	Limits    []Limit   `json:"limits"`
+	Meeting   *Meeting  `json:"meeting"`
+	Deck      []Button  `json:"deck"`
+	Apps      []string  `json:"apps"`
+	Services  []Service `json:"services,omitempty"`
+	GitHub    *GitHub   `json:"github,omitempty"`
+	Music     *Music    `json:"music,omitempty"`
+	Batteries []Battery `json:"batteries,omitempty"`
+}
+
+// Battery is a wireless peripheral connected to the computer: a mouse, a keyboard, headphones…
+type Battery struct {
+	Name     string        `json:"name"`
+	Kind     string        `json:"kind"` // mouse | keyboard | trackpad | headset | gamepad | speaker | pen | watch | phone | other
+	Level    int           `json:"level"`
+	Charging bool          `json:"charging,omitempty"`
+	Low      int           `json:"low,omitempty"`   // the level the system itself calls low; 0 when it does not say
+	Parts    []BatteryPart `json:"parts,omitempty"` // AirPods and the like: each side and the case
+}
+
+type BatteryPart struct {
+	Name     string `json:"name"` // E | D | estojo
+	Level    int    `json:"level"`
+	Charging bool   `json:"charging,omitempty"`
 }
 
 // Music is what Spotify or Music is playing on a Mac.

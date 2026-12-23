@@ -175,18 +175,19 @@ type trelloView struct {
 }
 
 type agentView struct {
-	Server string            `json:"server"`
-	Joined bool              `json:"joined"`
-	Online bool              `json:"online"`
-	Docker *bool             `json:"docker"`
-	CI     []string          `json:"ci"`
-	GitHub bool              `json:"github"`
-	Music  bool              `json:"music"`
-	Deck   []agent.ButtonCfg `json:"deck"`
-	Perms  *agent.Perms      `json:"perms"`
-	Hooks  []HookState       `json:"hooks"`
-	Sign   SignState         `json:"sign"`
-	Svc    Service           `json:"service"`
+	Server    string            `json:"server"`
+	Joined    bool              `json:"joined"`
+	Online    bool              `json:"online"`
+	Docker    *bool             `json:"docker"`
+	CI        []string          `json:"ci"`
+	GitHub    bool              `json:"github"`
+	Music     bool              `json:"music"`
+	Batteries bool              `json:"batteries"`
+	Deck      []agent.ButtonCfg `json:"deck"`
+	Perms     *agent.Perms      `json:"perms"`
+	Hooks     []HookState       `json:"hooks"`
+	Sign      SignState         `json:"sign"`
+	Svc       Service           `json:"service"`
 }
 
 func (p *page) status(w http.ResponseWriter, r *http.Request) {
@@ -215,7 +216,7 @@ func (p *page) status(w http.ResponseWriter, r *http.Request) {
 	ac, _ := agent.ReadConfig()
 	av := agentView{Hooks: HookStates(), Sign: Signature(ctx, ""), Svc: ServiceState(ctx, "agent"), Perms: agent.ReadPerms()}
 	if ac != nil {
-		av.Server, av.Joined, av.Docker, av.CI, av.GitHub, av.Music, av.Deck = ac.Server, ac.Server != "" && ac.Token != "", ac.Docker, ac.CI, ac.GitHub, ac.Music, ac.Deck
+		av.Server, av.Joined, av.Docker, av.CI, av.GitHub, av.Music, av.Batteries, av.Deck = ac.Server, ac.Server != "" && ac.Token != "", ac.Docker, ac.CI, ac.GitHub, ac.Music, ac.Batteries == nil || *ac.Batteries, ac.Deck
 		if av.Joined {
 			pc, cancel := context.WithTimeout(ctx, 4*time.Second)
 			av.Online = ac.Ping(pc) == nil
@@ -476,10 +477,11 @@ func (p *page) routes(m *http.ServeMux) {
 	})
 	m.HandleFunc("POST /api/collector", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
-			Docker bool     `json:"docker"`
-			CI     []string `json:"ci"`
-			GitHub bool     `json:"github"`
-			Music  bool     `json:"music"`
+			Docker    bool     `json:"docker"`
+			CI        []string `json:"ci"`
+			GitHub    bool     `json:"github"`
+			Music     bool     `json:"music"`
+			Batteries *bool    `json:"batteries"`
 		}
 		if !readIn(w, r, &in) {
 			return
@@ -495,6 +497,9 @@ func (p *page) routes(m *http.ServeMux) {
 				return err
 			}
 			c.Docker, c.CI, c.GitHub, c.Music = &in.Docker, in.CI, in.GitHub, in.Music
+			if in.Batteries != nil { // a page still open from an older version does not send it
+				c.Batteries = in.Batteries
+			}
 			return agent.SaveConfig(c)
 		})
 	})

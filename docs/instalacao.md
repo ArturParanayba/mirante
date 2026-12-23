@@ -135,6 +135,11 @@ Code e, com `MIRANTE_SO_PROJETO=1`, manda só o projeto e a hora (sem o texto da
 - **Calendário por dias:** os próximos dias lado a lado (3, 5 ou 7, pelo tamanho, ou até 14 no ajuste), com os
   compromissos de cada um; eventos de dia inteiro aparecem como faixas coloridas. Toque num evento para os detalhes.
 - **Notas:** uma lista de coisas para fazer, guardada no servidor; toque num item para marcar como feito.
+- **Baterias:** a carga dos periféricos sem fio ligados a cada computador (mouse, teclado, fone, controle…), a mesma
+  que o sistema mostra: `pmset` e `system_profiler` no Mac, UPower no Linux. AirPods aparecem com cada lado e o
+  estojo. Não pede permissão, e só o nome, o tipo e a carga vão para o servidor. O tablet avisa quando um chega a 20%
+  e a 10% (Ajustes → Bateria fraca). Alguns aparelhos não informam a carga ao computador e não aparecem. Para
+  desligar, desmarque a opção na tela **Coletor**.
 - **Música tocando:** na tela **Coletor** do Mac, marque **Música tocando**. Mostra o que toca no Spotify ou no
   Música, com tocar/pausar e próxima. Na primeira vez o Mac pede permissão de Automação para o Mirante.
 - **Relógios do mundo:** no ajuste, as cidades no formato `Nome=fuso`, como
